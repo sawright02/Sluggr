@@ -1,0 +1,62 @@
+import '../models/active_listing.dart';
+import '../models/grade.dart';
+import '../models/price_point.dart';
+import 'pricing_provider.dart';
+
+/// Made-up prices. They do not reflect what any card is worth.
+class MockPricingProvider implements PricingProvider {
+  const MockPricingProvider();
+
+  static const _baseCents = {
+    'trout-2011': 20000,
+    'trout-2011-gold': 60000,
+    'acuna-2018': 2500,
+    'griffey-1989': 5000,
+    'jeter-1993': 15000,
+    // mantle-1952 has no prices, to exercise the empty state.
+  };
+
+  static final _gradeMultipliers = {
+    Grade.raw: 1,
+    Grade.graded(Grader.psa, 9): 2,
+    Grade.graded(Grader.psa, 10): 6,
+    Grade.graded(Grader.bgs, 9.5): 4,
+  };
+
+  @override
+  Future<List<ActiveListing>> activeListings(String cardId) async {
+    final base = _baseCents[cardId];
+    if (base == null) return const [];
+    return [
+      for (final MapEntry(key: grade, value: multiplier)
+          in _gradeMultipliers.entries)
+        // No PSA 10 listings, so one grade has sales but nothing for sale.
+        if (grade != Grade.graded(Grader.psa, 10))
+          for (final (index, percent) in [98, 110, 125].indexed)
+            ActiveListing(
+              title: 'Sample ${grade.label} listing ${index + 1}',
+              grade: grade,
+              priceCents: base * multiplier * percent ~/ 100,
+            ),
+    ];
+  }
+
+  @override
+  Future<List<PricePoint>> soldHistory(String cardId) async {
+    final base = _baseCents[cardId];
+    if (base == null) return const [];
+    return [
+      for (final MapEntry(key: grade, value: multiplier)
+          in _gradeMultipliers.entries)
+        for (final (index, percent) in [100, 96, 104, 91, 88].indexed)
+          PricePoint(
+            id: '$cardId-${grade.key}-$index',
+            cardId: cardId,
+            source: 'mock',
+            grade: grade,
+            priceCents: base * multiplier * percent ~/ 100,
+            date: DateTime(2026, 12 - index, 10),
+          ),
+    ];
+  }
+}

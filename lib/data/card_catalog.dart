@@ -18,6 +18,9 @@ abstract interface class CardCatalog {
   /// blank.
   Future<List<CatalogEntry>> search(String query);
 
+  /// Cards that could be the one [photoText] was read from, best match first.
+  Future<List<CatalogEntry>> identify(String photoText);
+
   /// The card with this id, or null if there is none.
   Future<CatalogEntry?> find(String cardId);
 }

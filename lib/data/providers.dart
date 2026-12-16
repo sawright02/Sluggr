@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/active_listing.dart';
 import '../models/price_point.dart';
 import 'card_catalog.dart';
+import 'card_photo_reader.dart';
 import 'mock_card_catalog.dart';
 import 'mock_pricing_provider.dart';
 import 'pricing_provider.dart';
@@ -13,6 +14,10 @@ final cardCatalogProvider = Provider<CardCatalog>(
 );
 final pricingProvider = Provider<PricingProvider>(
   (ref) => const MockPricingProvider(),
+);
+
+final cardPhotoReaderProvider = Provider<CardPhotoReader>(
+  (ref) => const DeviceCardPhotoReader(),
 );
 
 final cardSearchProvider = FutureProvider.autoDispose

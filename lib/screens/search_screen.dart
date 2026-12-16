@@ -3,22 +3,30 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/providers.dart';
+import 'card_tile.dart';
 import 'page_body.dart';
 
-class SearchScreen extends StatefulWidget {
+class SearchScreen extends ConsumerStatefulWidget {
   const SearchScreen({super.key});
 
   @override
-  State<SearchScreen> createState() => _SearchScreenState();
+  ConsumerState<SearchScreen> createState() => _SearchScreenState();
 }
 
-class _SearchScreenState extends State<SearchScreen> {
+class _SearchScreenState extends ConsumerState<SearchScreen> {
   String _query = '';
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Card Price App')),
+      floatingActionButton: ref.watch(cardPhotoReaderProvider).isSupported
+          ? FloatingActionButton.extended(
+              onPressed: () => context.go('/scan'),
+              icon: const Icon(Icons.photo_camera),
+              label: const Text('Scan card'),
+            )
+          : null,
       body: PageBody(
         child: Column(
           children: [
@@ -60,15 +68,14 @@ class _Results extends ConsumerWidget {
         'No cards match “$query”.',
       ),
       AsyncValue(value: final entries?) => ListView.builder(
+        // Keeps the last result clear of the scan button.
+        padding: const EdgeInsets.only(bottom: 88),
         itemCount: entries.length,
         itemBuilder: (context, index) {
           final entry = entries[index];
-          return ListTile(
-            title: Text(entry.card.player),
-            subtitle: Text(entry.description),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () =>
-                context.go('/cards/${Uri.encodeComponent(entry.card.id)}'),
+          return CardTile(
+            entry: entry,
+            onTap: () => context.go(cardPath(entry.card.id)),
           );
         },
       ),

@@ -6,3 +6,7 @@ Identifies a baseball card from a photo and shows its current prices. See [SPEC.
 - `supabase/migrations/`: Postgres schema and row-level security
 
 Run with `flutter run`; test with `flutter test`.
+
+Building for iOS needs a text recognition model. Run this once after cloning:
+
+    ios/download_ocr_model.sh

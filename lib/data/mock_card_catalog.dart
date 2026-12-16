@@ -1,6 +1,7 @@
 import '../models/card_set.dart';
 import '../models/trading_card.dart';
 import 'card_catalog.dart';
+import 'card_matcher.dart';
 
 class MockCardCatalog implements CardCatalog {
   const MockCardCatalog();
@@ -84,22 +85,22 @@ class MockCardCatalog implements CardCatalog {
 
   @override
   Future<List<CatalogEntry>> search(String query) async {
-    final words = _normalize(query).split(' ').where((w) => w.isNotEmpty);
+    final words = foldText(query).split(' ').where((w) => w.isNotEmpty);
     if (words.isEmpty) return const [];
     return [
       for (final entry in _entries)
         if (words.every(
-          _normalize('${entry.card.player} ${entry.description}').contains,
+          foldText('${entry.card.player} ${entry.description}').contains,
         ))
           entry,
     ];
   }
 
   @override
+  Future<List<CatalogEntry>> identify(String photoText) async =>
+      rankMatches(photoText, _entries);
+
+  @override
   Future<CatalogEntry?> find(String cardId) async =>
       _entries.where((entry) => entry.card.id == cardId).firstOrNull;
-
-  /// Lets `acuna` match `Acuña`.
-  static String _normalize(String text) =>
-      text.toLowerCase().replaceAll('ñ', 'n').replaceAll(RegExp(r'\s+'), ' ');
 }

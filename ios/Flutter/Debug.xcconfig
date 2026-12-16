@@ -1,1 +1,4 @@
 #include "Generated.xcconfig"
+
+// Required by ML Kit.
+OTHER_LDFLAGS = $(inherited) -ObjC -all_load

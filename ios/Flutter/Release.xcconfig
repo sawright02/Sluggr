@@ -2,3 +2,6 @@
 
 // Required by ML Kit.
 OTHER_LDFLAGS = $(inherited) -ObjC -all_load
+
+// Optional, not committed: Signing.xcconfig with DEVELOPMENT_TEAM = <your team ID>.
+#include? "Signing.xcconfig"

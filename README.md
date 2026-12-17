@@ -10,3 +10,9 @@ Run with `flutter run`; test with `flutter test`.
 Building for iOS needs a text recognition model. Run this once after cloning:
 
     ios/download_ocr_model.sh
+
+To install on an iPhone, put your Apple team ID in `ios/Flutter/Signing.xcconfig`, which git ignores:
+
+    DEVELOPMENT_TEAM = YOUR_TEAM_ID
+
+Then run `flutter run --release` from this folder.

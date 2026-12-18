@@ -8,6 +8,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../fakes.dart';
+
 class _BrokenPricing implements PricingProvider {
   @override
   Future<List<ActiveListing>> activeListings(String cardId) async =>
@@ -28,7 +30,9 @@ void main() {
     tester.view.physicalSize = const Size(800, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(const ProviderScope(child: CardPriceApp()));
+    await tester.pumpWidget(
+      ProviderScope(overrides: fakeBackend(), child: const CardPriceApp()),
+    );
     await tester.pumpAndSettle();
 
     await search(tester, 'griffey');
@@ -49,13 +53,17 @@ void main() {
   });
 
   testWidgets('says when nothing matches', (tester) async {
-    await tester.pumpWidget(const ProviderScope(child: CardPriceApp()));
+    await tester.pumpWidget(
+      ProviderScope(overrides: fakeBackend(), child: const CardPriceApp()),
+    );
     await search(tester, 'zzz');
     expect(find.text('No cards match “zzz”.'), findsOneWidget);
   });
 
   testWidgets('says when a card has no prices', (tester) async {
-    await tester.pumpWidget(const ProviderScope(child: CardPriceApp()));
+    await tester.pumpWidget(
+      ProviderScope(overrides: fakeBackend(), child: const CardPriceApp()),
+    );
     await search(tester, 'mantle');
     await tester.tap(find.text('Mickey Mantle'));
     await tester.pumpAndSettle();
@@ -63,7 +71,7 @@ void main() {
   });
 
   testWidgets('says when a linked card does not exist', (tester) async {
-    final container = ProviderContainer();
+    final container = ProviderContainer(overrides: fakeBackend());
     addTearDown(container.dispose);
     await tester.pumpWidget(
       UncontrolledProviderScope(
@@ -80,7 +88,10 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         retry: (count, error) => null,
-        overrides: [pricingProvider.overrideWithValue(_BrokenPricing())],
+        overrides: [
+          ...fakeBackend(),
+          pricingProvider.overrideWithValue(_BrokenPricing()),
+        ],
         child: const CardPriceApp(),
       ),
     );

@@ -1,0 +1,233 @@
+import 'package:card_price_app/data/sample_cards.dart';
+import 'package:card_price_app/main.dart';
+import 'package:card_price_app/models/grade.dart';
+import 'package:card_price_app/router.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../fakes.dart';
+
+void main() {
+  late FakeAuthService auth;
+  late FakeCollectionRepository repository;
+  late ProviderContainer container;
+
+  Future<void> start(WidgetTester tester, {String path = '/'}) async {
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    container = ProviderContainer(
+      retry: (count, error) => null,
+      overrides: fakeBackend(auth: auth, collections: repository),
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const CardPriceApp(),
+      ),
+    );
+    container.read(routerProvider).go(path);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tapText(WidgetTester tester, String text) async {
+    await tester.tap(find.text(text));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> signUp(WidgetTester tester) async {
+    await tapText(tester, 'New here? Create an account');
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Email'),
+      'fan@example.com',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Password'),
+      'longenough',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Create account'));
+    await tester.pumpAndSettle();
+  }
+
+  setUp(() {
+    auth = FakeAuthService();
+    repository = FakeCollectionRepository();
+  });
+
+  testWidgets('signs up from a card, adds it, and shows the value', (
+    tester,
+  ) async {
+    await start(tester, path: '/cards/${SampleCards.griffey1989}');
+
+    await tapText(tester, 'Add Raw to collection');
+    expect(find.text('Sign in to save cards to your collections.'), findsOne);
+
+    await signUp(tester);
+    // Back on the card once signed in.
+    expect(find.text('Ken Griffey Jr.'), findsOneWidget);
+
+    await tapText(tester, 'Add Raw to collection');
+    expect(find.text('New collection name'), findsOneWidget);
+    await tester.tap(find.byTooltip('More'));
+    await tester.pumpAndSettle();
+    await tapText(tester, 'Add Raw');
+
+    expect(find.text('Added to My collection.'), findsOneWidget);
+    expect(repository.items.single.quantity, 2);
+    expect(repository.items.single.grade, Grade.raw);
+
+    await tapText(tester, 'View');
+    expect(find.text('My collection'), findsOneWidget);
+    // Two raw copies at the last sale of $50.00 each.
+    expect(find.text(r'$100.00'), findsNWidgets(2));
+    expect(find.text(r'Quantity 2 × $50.00'), findsOneWidget);
+  });
+
+  testWidgets('adds to an existing collection at the chosen grade', (
+    tester,
+  ) async {
+    auth = FakeAuthService(signedIn: FakeAuthService.user);
+    final binder = await repository.createCollection('Binder');
+    await repository.createCollection('Showcase');
+    await repository.addCard(
+      collectionId: binder.id,
+      cardId: SampleCards.jeter1993,
+      grade: Grade.graded(Grader.psa, 9),
+      quantity: 1,
+    );
+    await start(tester, path: '/cards/${SampleCards.jeter1993}');
+
+    await tapText(tester, 'PSA 9');
+    await tapText(tester, 'Add PSA 9 to collection');
+    // The first collection, by name, is picked.
+    expect(find.text('Binder'), findsOneWidget);
+    await tapText(tester, 'Add PSA 9');
+
+    // Merged with the copy already there.
+    expect(repository.items.single.quantity, 2);
+  });
+
+  testWidgets('totals a collection and updates as it changes', (tester) async {
+    auth = FakeAuthService(signedIn: FakeAuthService.user);
+    final binder = await repository.createCollection('Binder');
+    Future<void> add(String cardId, Grade grade, int quantity) =>
+        repository.addCard(
+          collectionId: binder.id,
+          cardId: cardId,
+          grade: grade,
+          quantity: quantity,
+        );
+    await add(SampleCards.griffey1989, Grade.raw, 2); // 2 × $50
+    await add(SampleCards.jeter1993, Grade.graded(Grader.psa, 10), 1); // $900
+    await add(SampleCards.mantle1952, Grade.raw, 1); // No price.
+    await start(tester, path: '/collections');
+
+    expect(find.text('Binder'), findsOneWidget);
+    expect(find.text('4 cards'), findsOneWidget);
+    expect(find.text(r'$1,000.00'), findsOneWidget);
+
+    await tapText(tester, 'Binder');
+    expect(find.text(r'$1,000.00'), findsOneWidget);
+    expect(find.text('1 card with no price, not counted.'), findsOneWidget);
+    expect(find.text('No price'), findsOneWidget);
+
+    await tester.tap(
+      find.descendant(
+        of: find.ancestor(
+          of: find.text('Ken Griffey Jr.'),
+          matching: find.byType(Card),
+        ),
+        matching: find.byTooltip('Add one'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(r'$1,050.00'), findsOneWidget);
+
+    // Sorted by name, so Derek Jeter's single copy comes first.
+    await tester.tap(find.byTooltip('Remove card').first);
+    await tester.pumpAndSettle();
+    expect(find.text(r'$150.00'), findsNWidgets(2));
+    expect(find.text('Derek Jeter'), findsNothing);
+  });
+
+  testWidgets('deletes a collection after confirming', (tester) async {
+    auth = FakeAuthService(signedIn: FakeAuthService.user);
+    final binder = await repository.createCollection('Binder');
+    await start(tester, path: '/collections/${binder.id}');
+
+    await tester.tap(find.byTooltip('Delete collection'));
+    await tester.pumpAndSettle();
+    await tapText(tester, 'Cancel');
+    expect(await repository.collections(), hasLength(1));
+
+    await tester.tap(find.byTooltip('Delete collection'));
+    await tester.pumpAndSettle();
+    await tapText(tester, 'Delete');
+    expect(await repository.collections(), isEmpty);
+    expect(find.textContaining('No collections yet'), findsOneWidget);
+  });
+
+  testWidgets('creates an empty collection', (tester) async {
+    auth = FakeAuthService(signedIn: FakeAuthService.user);
+    await start(tester, path: '/collections');
+
+    await tapText(tester, 'New collection');
+    await tester.enterText(find.byType(TextField), 'Rookies');
+    await tester.pump(); // Enables Create.
+    await tapText(tester, 'Create');
+    expect(find.text('Rookies'), findsOneWidget);
+    expect(find.text('0 cards'), findsOneWidget);
+  });
+
+  testWidgets('collections need sign-in, and sign-out leaves them', (
+    tester,
+  ) async {
+    await start(tester);
+    await tester.tap(find.byTooltip('My collections'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign in to save cards to your collections.'), findsOne);
+
+    await signUp(tester);
+    expect(find.text('My collections'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Account'));
+    await tester.pumpAndSettle();
+    expect(find.text('fan@example.com'), findsOneWidget);
+    await tapText(tester, 'Sign out');
+    expect(find.text('Search for a card to see its prices.'), findsOneWidget);
+    expect(auth.currentUser, isNull);
+  });
+
+  testWidgets('shows sign-in errors and the confirm-email step', (
+    tester,
+  ) async {
+    auth = FakeAuthService(confirmEmail: true);
+    await start(tester, path: '/sign-in');
+
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Email'),
+      'fan@example.com',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Password'),
+      'wrong',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+    await tester.pumpAndSettle();
+    expect(find.text('Invalid login credentials'), findsOneWidget);
+
+    await signUp(tester);
+    expect(find.textContaining('We sent a link to fan@example.com'), findsOne);
+    // Back to signing in, since the account isn't confirmed yet.
+    expect(find.widgetWithText(FilledButton, 'Sign in'), findsOneWidget);
+  });
+
+  testWidgets('says when collections fail to load', (tester) async {
+    auth = FakeAuthService(signedIn: FakeAuthService.user);
+    repository.broken = true;
+    await start(tester, path: '/collections');
+    expect(find.textContaining('aren’t loading right now'), findsOneWidget);
+  });
+}

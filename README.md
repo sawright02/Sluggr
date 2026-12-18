@@ -7,6 +7,8 @@ Identifies a baseball card from a photo and shows its current prices. See [SPEC.
 
 Run with `flutter run`; test with `flutter test`.
 
+Accounts and collections are stored in Supabase; the project is set in `lib/config.dart`. To set up a new project, run each file in `supabase/migrations/` in order in its SQL editor.
+
 Building for iOS needs a text recognition model. Run this once after cloning:
 
     ios/download_ocr_model.sh

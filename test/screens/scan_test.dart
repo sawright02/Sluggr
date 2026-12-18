@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../fakes.dart';
+
 class _FakeReader implements CardPhotoReader {
   _FakeReader(this.onRead, {this.isSupported = true});
 
@@ -21,7 +23,10 @@ void main() {
   Future<void> openScan(WidgetTester tester, _FakeReader reader) async {
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [cardPhotoReaderProvider.overrideWithValue(reader)],
+        overrides: [
+          ...fakeBackend(),
+          cardPhotoReaderProvider.overrideWithValue(reader),
+        ],
         child: const CardPriceApp(),
       ),
     );
@@ -88,6 +93,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          ...fakeBackend(),
           cardPhotoReaderProvider.overrideWithValue(
             _FakeReader((_) async => null, isSupported: false),
           ),

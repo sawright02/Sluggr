@@ -19,7 +19,16 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Card Price App')),
+      appBar: AppBar(
+        title: const Text('Card Price App'),
+        actions: [
+          IconButton(
+            tooltip: 'My collections',
+            icon: const Icon(Icons.collections_bookmark_outlined),
+            onPressed: () => context.go('/collections'),
+          ),
+        ],
+      ),
       floatingActionButton: ref.watch(cardPhotoReaderProvider).isSupported
           ? FloatingActionButton.extended(
               onPressed: () => context.go('/scan'),

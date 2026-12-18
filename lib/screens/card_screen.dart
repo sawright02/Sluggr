@@ -5,6 +5,7 @@ import '../data/card_catalog.dart';
 import '../data/providers.dart';
 import '../format.dart';
 import '../models/grade.dart';
+import 'add_to_collection_sheet.dart';
 import 'page_body.dart';
 
 class CardScreen extends ConsumerWidget {
@@ -36,17 +37,17 @@ class CardScreen extends ConsumerWidget {
   }
 }
 
-class _CardPrices extends StatefulWidget {
+class _CardPrices extends ConsumerStatefulWidget {
   const _CardPrices({required this.entry, required this.prices});
 
   final CatalogEntry entry;
   final CardPrices prices;
 
   @override
-  State<_CardPrices> createState() => _CardPricesState();
+  ConsumerState<_CardPrices> createState() => _CardPricesState();
 }
 
-class _CardPricesState extends State<_CardPrices> {
+class _CardPricesState extends ConsumerState<_CardPrices> {
   Grade? _picked;
 
   @override
@@ -67,6 +68,24 @@ class _CardPricesState extends State<_CardPrices> {
       children: [
         Text(widget.entry.card.player, style: text.headlineMedium),
         Text(widget.entry.description, style: text.bodyLarge),
+        const SizedBox(height: 16),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: FilledButton.tonalIcon(
+            onPressed: () => addToCollection(
+              context,
+              ref,
+              cardId: widget.entry.card.id,
+              grade: grade,
+            ),
+            icon: const Icon(Icons.add),
+            label: Text(
+              grade == null
+                  ? 'Add to collection'
+                  : 'Add ${grade.label} to collection',
+            ),
+          ),
+        ),
         const SizedBox(height: 16),
         if (grade == null)
           const PageMessage('No prices for this card yet.')

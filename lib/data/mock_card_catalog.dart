@@ -2,29 +2,38 @@ import '../models/card_set.dart';
 import '../models/trading_card.dart';
 import 'card_catalog.dart';
 import 'card_matcher.dart';
+import 'sample_cards.dart';
 
 class MockCardCatalog implements CardCatalog {
   const MockCardCatalog();
 
-  static const _topps = CardSet(id: 'topps', sportId: 'mlb', name: 'Topps');
+  static const _topps = CardSet(
+    id: SampleSets.topps,
+    sportId: 'baseball',
+    name: 'Topps',
+  );
   static const _update = CardSet(
-    id: 'topps-update',
-    sportId: 'mlb',
+    id: SampleSets.toppsUpdate,
+    sportId: 'baseball',
     name: 'Topps Update',
   );
   static const _upperDeck = CardSet(
-    id: 'upper-deck',
-    sportId: 'mlb',
+    id: SampleSets.upperDeck,
+    sportId: 'baseball',
     name: 'Upper Deck',
   );
-  static const _sp = CardSet(id: 'sp', sportId: 'mlb', name: 'SP');
+  static const _sp = CardSet(
+    id: SampleSets.sp,
+    sportId: 'baseball',
+    name: 'SP',
+  );
 
   static const _entries = [
     CatalogEntry(
       set: _update,
       card: TradingCard(
-        id: 'trout-2011',
-        setId: 'topps-update',
+        id: SampleCards.trout2011,
+        setId: SampleSets.toppsUpdate,
         player: 'Mike Trout',
         year: 2011,
         number: 'US175',
@@ -33,8 +42,8 @@ class MockCardCatalog implements CardCatalog {
     CatalogEntry(
       set: _update,
       card: TradingCard(
-        id: 'trout-2011-gold',
-        setId: 'topps-update',
+        id: SampleCards.trout2011Gold,
+        setId: SampleSets.toppsUpdate,
         player: 'Mike Trout',
         year: 2011,
         number: 'US175',
@@ -44,8 +53,8 @@ class MockCardCatalog implements CardCatalog {
     CatalogEntry(
       set: _update,
       card: TradingCard(
-        id: 'acuna-2018',
-        setId: 'topps-update',
+        id: SampleCards.acuna2018,
+        setId: SampleSets.toppsUpdate,
         player: 'Ronald Acuña Jr.',
         year: 2018,
         number: 'US250',
@@ -54,8 +63,8 @@ class MockCardCatalog implements CardCatalog {
     CatalogEntry(
       set: _upperDeck,
       card: TradingCard(
-        id: 'griffey-1989',
-        setId: 'upper-deck',
+        id: SampleCards.griffey1989,
+        setId: SampleSets.upperDeck,
         player: 'Ken Griffey Jr.',
         year: 1989,
         number: '1',
@@ -64,8 +73,8 @@ class MockCardCatalog implements CardCatalog {
     CatalogEntry(
       set: _sp,
       card: TradingCard(
-        id: 'jeter-1993',
-        setId: 'sp',
+        id: SampleCards.jeter1993,
+        setId: SampleSets.sp,
         player: 'Derek Jeter',
         year: 1993,
         number: '279',
@@ -74,8 +83,8 @@ class MockCardCatalog implements CardCatalog {
     CatalogEntry(
       set: _topps,
       card: TradingCard(
-        id: 'mantle-1952',
-        setId: 'topps',
+        id: SampleCards.mantle1952,
+        setId: SampleSets.topps,
         player: 'Mickey Mantle',
         year: 1952,
         number: '311',

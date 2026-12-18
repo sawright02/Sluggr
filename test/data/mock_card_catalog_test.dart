@@ -1,5 +1,6 @@
 import 'package:card_price_app/data/mock_card_catalog.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:card_price_app/data/sample_cards.dart';
 
 void main() {
   Future<List<String>> search(String query) async => [
@@ -8,10 +9,13 @@ void main() {
   ];
 
   test('matches words in any order, ignoring case and accents', () async {
-    expect(await search('TROUT 2011'), ['trout-2011', 'trout-2011-gold']);
-    expect(await search('gold trout'), ['trout-2011-gold']);
-    expect(await search('us250'), ['acuna-2018']);
-    expect(await search('acuna'), ['acuna-2018']);
+    expect(await search('TROUT 2011'), [
+      SampleCards.trout2011,
+      SampleCards.trout2011Gold,
+    ]);
+    expect(await search('gold trout'), [SampleCards.trout2011Gold]);
+    expect(await search('us250'), [SampleCards.acuna2018]);
+    expect(await search('acuna'), [SampleCards.acuna2018]);
   });
 
   test('returns nothing for blank or unmatched queries', () async {

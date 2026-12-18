@@ -2,18 +2,19 @@ import '../models/active_listing.dart';
 import '../models/grade.dart';
 import '../models/price_point.dart';
 import 'pricing_provider.dart';
+import 'sample_cards.dart';
 
 /// Made-up prices. They do not reflect what any card is worth.
 class MockPricingProvider implements PricingProvider {
   const MockPricingProvider();
 
   static const _baseCents = {
-    'trout-2011': 20000,
-    'trout-2011-gold': 60000,
-    'acuna-2018': 2500,
-    'griffey-1989': 5000,
-    'jeter-1993': 15000,
-    // mantle-1952 has no prices, to exercise the empty state.
+    SampleCards.trout2011: 20000,
+    SampleCards.trout2011Gold: 60000,
+    SampleCards.acuna2018: 2500,
+    SampleCards.griffey1989: 5000,
+    SampleCards.jeter1993: 15000,
+    // SampleCards.mantle1952 has no prices, to exercise the empty state.
   };
 
   static final _gradeMultipliers = {

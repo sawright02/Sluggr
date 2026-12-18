@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:supabase_flutter/supabase_flutter.dart' as supabase;
 
 class AppUser {
@@ -47,6 +48,17 @@ abstract interface class AuthService {
   });
 
   Future<void> signOut();
+
+  /// Emails [email] a link that signs the user in to choose a new password.
+  /// Says nothing about whether the account exists. Throws [AuthFailure].
+  Future<void> sendPasswordReset(String email);
+
+  /// Emits when the user arrives from a password reset link, signed in and
+  /// needing a new password.
+  Stream<void> get passwordRecoveries;
+
+  /// Sets the signed-in user's password. Throws [AuthFailure].
+  Future<void> updatePassword(String password);
 }
 
 class SupabaseAuthService implements AuthService {
@@ -83,6 +95,25 @@ class SupabaseAuthService implements AuthService {
 
   @override
   Future<void> signOut() => _auth.signOut();
+
+  @override
+  Future<void> sendPasswordReset(String email) => _guard(
+    () => _auth.resetPasswordForEmail(email, redirectTo: _resetRedirect()),
+  );
+
+  /// On the web, back to this site. Elsewhere, the project's Site URL until
+  /// the mobile apps can open links.
+  static String? _resetRedirect() => kIsWeb ? '${Uri.base.origin}/' : null;
+
+  @override
+  Stream<void> get passwordRecoveries => _auth.onAuthStateChange.where(
+    (state) => state.event == supabase.AuthChangeEvent.passwordRecovery,
+  );
+
+  @override
+  Future<void> updatePassword(String password) => _guard(
+    () => _auth.updateUser(supabase.UserAttributes(password: password)),
+  );
 
   static Future<T> _guard<T>(Future<T> Function() call) async {
     try {

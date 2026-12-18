@@ -6,21 +6,46 @@ import 'data/providers.dart';
 import 'screens/card_screen.dart';
 import 'screens/collection_screen.dart';
 import 'screens/collections_screen.dart';
+import 'screens/new_password_screen.dart';
 import 'screens/scan_screen.dart';
 import 'screens/search_screen.dart';
 import 'screens/sign_in_screen.dart';
 
-/// The sign-in page, returning to [from] afterwards.
-String signInPath({String? from}) => Uri(
-  path: '/sign-in',
-  queryParameters: from == null ? null : {'from': from},
-).toString();
+/// The sign-in page, returning to [from] afterwards. [linkError] explains
+/// why an emailed link didn't work.
+String signInPath({String? from, String? linkError}) {
+  final query = {'from': ?from, 'link_error': ?linkError};
+  return Uri(
+    path: '/sign-in',
+    queryParameters: query.isEmpty ? null : query,
+  ).toString();
+}
+
+/// What to tell the user when an emailed link comes back with an error. On
+/// the web, Supabase puts it in the URL fragment, which the router reads as a
+/// path like `/error=access_denied&error_code=otp_expired&...`.
+String? emailLinkError(Uri uri) {
+  final path = uri.path;
+  if (!path.startsWith('/error=')) return null;
+  final params = Uri.splitQueryString(path.substring(1));
+  return switch (params['error_code']) {
+    'otp_expired' =>
+      'That email link has expired or was already used. '
+          'Request a new one below.',
+    _ =>
+      params['error_description'] ??
+          'That email link didn’t work. Request a new one below.',
+  };
+}
 
 /// Where to go once signed in: [from] if it is a page in this app.
 String afterSignIn(String? from) =>
     from != null && from.startsWith('/') && !from.startsWith('//')
     ? from
     : '/collections';
+
+/// Where a password reset link leads, once it has signed the user in.
+const newPasswordPath = '/new-password';
 
 String collectionPath(String id) => '/collections/${Uri.encodeComponent(id)}';
 
@@ -32,9 +57,13 @@ final routerProvider = Provider<GoRouter>((ref) {
     refreshListenable: signedIn,
     redirect: (context, state) {
       final path = state.uri.path;
+      if (emailLinkError(state.uri) case final error?) {
+        return signInPath(linkError: error);
+      }
       if (!signedIn.value && path.startsWith('/collections')) {
         return signInPath(from: state.uri.toString());
       }
+      if (!signedIn.value && path == newPasswordPath) return signInPath();
       if (signedIn.value && path == '/sign-in') {
         return afterSignIn(state.uri.queryParameters['from']);
       }
@@ -56,8 +85,14 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: 'sign-in',
-            builder: (context, state) =>
-                SignInScreen(from: state.uri.queryParameters['from']),
+            builder: (context, state) => SignInScreen(
+              from: state.uri.queryParameters['from'],
+              linkError: state.uri.queryParameters['link_error'],
+            ),
+          ),
+          GoRoute(
+            path: newPasswordPath.substring(1),
+            builder: (context, state) => const NewPasswordScreen(),
           ),
           GoRoute(
             path: 'collections',
@@ -74,7 +109,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
     ],
   );
+  final recoveries = ref
+      .read(authServiceProvider)
+      .passwordRecoveries
+      .listen((_) => router.go(newPasswordPath));
   ref.onDispose(() {
+    recoveries.cancel();
     router.dispose();
     signedIn.dispose();
   });

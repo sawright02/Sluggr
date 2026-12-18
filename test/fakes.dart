@@ -55,6 +55,29 @@ class FakeAuthService implements AuthService {
 
   @override
   Future<void> signOut() async => _set(null);
+
+  /// Addresses sent a password reset link.
+  final resetsSent = <String>[];
+  final _recoveries = StreamController<void>.broadcast();
+
+  @override
+  Future<void> sendPasswordReset(String email) async => resetsSent.add(email);
+
+  /// Acts as if [email] opened their reset link.
+  void openResetLink(String email) {
+    _set(AppUser(id: 'user-$email', email: email));
+    _recoveries.add(null);
+  }
+
+  @override
+  Stream<void> get passwordRecoveries => _recoveries.stream;
+
+  @override
+  Future<void> updatePassword(String password) async {
+    final user = _user;
+    if (user == null) throw const AuthFailure('Auth session missing!');
+    _passwords[user.email] = password;
+  }
 }
 
 /// Stands in for the collections tables. Ignores who is signed in.

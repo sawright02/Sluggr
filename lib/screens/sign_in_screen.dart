@@ -10,10 +10,13 @@ import 'page_body.dart';
 /// Email and password sign-in, and account creation. Goes to [from] once
 /// the user is signed in.
 class SignInScreen extends ConsumerStatefulWidget {
-  const SignInScreen({this.from, super.key});
+  const SignInScreen({this.from, this.linkError, super.key});
 
   /// The page that sent the user here.
   final String? from;
+
+  /// Why the emailed link that led here didn't work.
+  final String? linkError;
 
   @override
   ConsumerState<SignInScreen> createState() => _SignInScreenState();
@@ -27,6 +30,12 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
   bool _busy = false;
   String? _error;
   String? _notice;
+
+  @override
+  void initState() {
+    super.initState();
+    _error = widget.linkError;
+  }
 
   @override
   void dispose() {
@@ -60,6 +69,36 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
         }
       } else {
         await auth.signIn(email: email, password: _password.text);
+      }
+    } on AuthFailure catch (failure) {
+      if (mounted) setState(() => _error = failure.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _sendReset() async {
+    final email = _email.text.trim();
+    if (!email.contains('@')) {
+      setState(() {
+        _notice = null;
+        _error = 'Enter your email address, then tap Forgot password.';
+      });
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+      _notice = null;
+    });
+    try {
+      await ref.read(authServiceProvider).sendPasswordReset(email);
+      if (mounted) {
+        setState(
+          () => _notice =
+              'If $email has an account, we sent it a link to choose a new '
+              'password. Open it in this browser.',
+        );
       }
     } on AuthFailure catch (failure) {
       if (mounted) setState(() => _error = failure.message);
@@ -155,6 +194,11 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                       : 'New here? Create an account',
                 ),
               ),
+              if (!_creating)
+                TextButton(
+                  onPressed: _busy ? null : _sendReset,
+                  child: const Text('Forgot password?'),
+                ),
             ],
           ),
         ),

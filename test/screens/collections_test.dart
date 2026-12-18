@@ -1,7 +1,7 @@
-import 'package:card_price_app/data/sample_cards.dart';
-import 'package:card_price_app/main.dart';
-import 'package:card_price_app/models/grade.dart';
-import 'package:card_price_app/router.dart';
+import 'package:sluggr/data/sample_cards.dart';
+import 'package:sluggr/main.dart';
+import 'package:sluggr/models/grade.dart';
+import 'package:sluggr/router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -23,10 +23,7 @@ void main() {
     );
     addTearDown(container.dispose);
     await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: const CardPriceApp(),
-      ),
+      UncontrolledProviderScope(container: container, child: const SluggrApp()),
     );
     container.read(routerProvider).go(path);
     await tester.pumpAndSettle();

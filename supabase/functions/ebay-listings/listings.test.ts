@@ -1,0 +1,118 @@
+// Run with: node --test supabase/functions/ebay-listings/
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import {
+  type Card,
+  fold,
+  gradeOf,
+  matchesCard,
+  priceCents,
+  searchQuery,
+  toListings,
+} from './listings.ts';
+
+const trout: Card = {
+  player: 'Mike Trout',
+  year: 2011,
+  number: 'US175',
+  variant: null,
+  setName: 'Topps Update',
+};
+const troutGold: Card = { ...trout, variant: 'Gold' };
+const acuna: Card = {
+  player: 'Ronald Acuña Jr.',
+  year: 2018,
+  number: 'US250',
+  variant: null,
+  setName: 'Topps Update',
+};
+
+test('folds accents, case and punctuation but keeps half grades', () => {
+  assert.equal(fold('Ronald ACUÑA Jr. #US250 BGS 9.5!'), 'ronald acuna jr us250 bgs 9.5');
+});
+
+test('builds a search query from the card', () => {
+  assert.equal(searchQuery(trout), '2011 Topps Update Mike Trout US175');
+  assert.equal(searchQuery(troutGold), '2011 Topps Update Mike Trout US175 Gold');
+});
+
+test('reads grades from titles', () => {
+  assert.equal(gradeOf('2011 Topps Update Mike Trout PSA 10 GEM MINT'), 'psa-10');
+  assert.equal(gradeOf('Trout RC PSA GEM MT 10', '2750'), 'psa-10');
+  assert.equal(gradeOf('Mike Trout BGS 9.5 Gem Mint', '2750'), 'bgs-9.5');
+  assert.equal(gradeOf('Trout Beckett 9 Mint'), 'bgs-9');
+  assert.equal(gradeOf('Trout rookie SGC 8.5'), 'sgc-8.5');
+  assert.equal(gradeOf('Mike Trout US175 rookie card'), 'raw');
+});
+
+test('trusts eBay condition over hopeful titles', () => {
+  assert.equal(gradeOf('Trout rookie PSA 10 candidate?', '4000'), 'raw');
+  // Graded, but the title doesn't say how.
+  assert.equal(gradeOf('Mike Trout rookie slabbed', '2750'), null);
+  // PSA doesn't award 9.5.
+  assert.equal(gradeOf('Trout PSA 9.5'), null);
+  // A serial number is not a grade.
+  assert.equal(gradeOf('Trout Gold /2011 PSA 9', '2750'), 'psa-9');
+});
+
+test('converts US prices to cents', () => {
+  assert.equal(priceCents({ value: '199.99', currency: 'USD' }), 19999);
+  assert.equal(priceCents({ value: '5', currency: 'USD' }), 500);
+  assert.equal(priceCents({ value: '10.00', currency: 'GBP' }), null);
+  assert.equal(priceCents(undefined), null);
+});
+
+test('matches only the right card', () => {
+  assert.ok(matchesCard('2011 Topps Update #US175 Mike Trout RC', trout));
+  assert.ok(!matchesCard('2011 Topps Update #US175 Mike Trout Gold /2011', trout));
+  assert.ok(matchesCard('2011 Topps Update US175 Mike Trout GOLD /2011', troutGold));
+  assert.ok(!matchesCard('2011 Topps Update Mike Trout RC', troutGold));
+  assert.ok(!matchesCard('Lot of 5 2011 Topps Update Mike Trout', trout));
+  assert.ok(!matchesCard('2011 Topps Update Mike Trout RP reprint', trout));
+  assert.ok(!matchesCard('2011 Topps Update Bryce Harper', trout));
+  assert.ok(matchesCard('2018 Topps Update Ronald Acuna Jr. RC #US250', acuna));
+});
+
+test('builds listings from eBay results, skipping unusable ones', () => {
+  const listings = toListings(
+    [
+      {
+        title: '2011 Topps Update Mike Trout #US175 PSA 10',
+        price: { value: '1500.00', currency: 'USD' },
+        conditionId: '2750',
+        itemWebUrl: 'https://www.ebay.com/itm/1',
+        image: { imageUrl: 'https://i.ebayimg.com/1.jpg' },
+      },
+      {
+        title: '2011 Topps Update Mike Trout #US175 RC',
+        price: { value: '210.50', currency: 'USD' },
+        conditionId: '4000',
+        itemWebUrl: 'https://www.ebay.com/itm/2',
+        itemAffiliateWebUrl: 'https://www.ebay.com/itm/2?aff',
+      },
+      // Wrong card, no price, no link, unreadable grade.
+      { title: '2011 Topps Update Mike Trout Gold', price: { value: '900', currency: 'USD' }, itemWebUrl: 'x' },
+      { title: '2011 Topps Update Mike Trout', itemWebUrl: 'x' },
+      { title: '2011 Topps Update Mike Trout', price: { value: '9', currency: 'USD' } },
+      { title: 'Mike Trout slab', conditionId: '2750', price: { value: '9', currency: 'USD' }, itemWebUrl: 'x' },
+    ],
+    trout,
+  );
+  assert.deepEqual(listings, [
+    {
+      title: '2011 Topps Update Mike Trout #US175 PSA 10',
+      grade: 'psa-10',
+      price_cents: 150000,
+      url: 'https://www.ebay.com/itm/1',
+      image_url: 'https://i.ebayimg.com/1.jpg',
+    },
+    {
+      title: '2011 Topps Update Mike Trout #US175 RC',
+      grade: 'raw',
+      price_cents: 21050,
+      url: 'https://www.ebay.com/itm/2?aff',
+      image_url: null,
+    },
+  ]);
+});

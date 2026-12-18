@@ -1,9 +1,8 @@
-import 'package:card_price_app/data/pricing_provider.dart';
-import 'package:card_price_app/data/providers.dart';
-import 'package:card_price_app/main.dart';
-import 'package:card_price_app/models/active_listing.dart';
-import 'package:card_price_app/models/price_point.dart';
-import 'package:card_price_app/router.dart';
+import 'package:sluggr/data/pricing_provider.dart';
+import 'package:sluggr/main.dart';
+import 'package:sluggr/models/active_listing.dart';
+import 'package:sluggr/models/price_point.dart';
+import 'package:sluggr/router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,6 +10,9 @@ import 'package:material_ui/material_ui.dart';
 import '../fakes.dart';
 
 class _BrokenPricing implements PricingProvider {
+  @override
+  bool get listingsNeedSignIn => false;
+
   @override
   Future<List<ActiveListing>> activeListings(String cardId) async =>
       throw Exception('down');
@@ -31,7 +33,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
-      ProviderScope(overrides: fakeBackend(), child: const CardPriceApp()),
+      ProviderScope(overrides: fakeBackend(), child: const SluggrApp()),
     );
     await tester.pumpAndSettle();
 
@@ -54,7 +56,7 @@ void main() {
 
   testWidgets('says when nothing matches', (tester) async {
     await tester.pumpWidget(
-      ProviderScope(overrides: fakeBackend(), child: const CardPriceApp()),
+      ProviderScope(overrides: fakeBackend(), child: const SluggrApp()),
     );
     await search(tester, 'zzz');
     expect(find.text('No cards match “zzz”.'), findsOneWidget);
@@ -62,7 +64,7 @@ void main() {
 
   testWidgets('says when a card has no prices', (tester) async {
     await tester.pumpWidget(
-      ProviderScope(overrides: fakeBackend(), child: const CardPriceApp()),
+      ProviderScope(overrides: fakeBackend(), child: const SluggrApp()),
     );
     await search(tester, 'mantle');
     await tester.tap(find.text('Mickey Mantle'));
@@ -74,10 +76,7 @@ void main() {
     final container = ProviderContainer(overrides: fakeBackend());
     addTearDown(container.dispose);
     await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: const CardPriceApp(),
-      ),
+      UncontrolledProviderScope(container: container, child: const SluggrApp()),
     );
     container.read(routerProvider).go('/cards/nope');
     await tester.pumpAndSettle();
@@ -88,11 +87,8 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         retry: (count, error) => null,
-        overrides: [
-          ...fakeBackend(),
-          pricingProvider.overrideWithValue(_BrokenPricing()),
-        ],
-        child: const CardPriceApp(),
+        overrides: fakeBackend(pricing: _BrokenPricing()),
+        child: const SluggrApp(),
       ),
     );
     await search(tester, 'griffey');

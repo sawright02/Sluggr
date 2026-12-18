@@ -8,6 +8,9 @@ import 'sample_cards.dart';
 class MockPricingProvider implements PricingProvider {
   const MockPricingProvider();
 
+  @override
+  bool get listingsNeedSignIn => false;
+
   static const _baseCents = {
     SampleCards.trout2011: 20000,
     SampleCards.trout2011Gold: 60000,

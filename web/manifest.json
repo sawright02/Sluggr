@@ -1,11 +1,11 @@
 {
-    "name": "card_price_app",
-    "short_name": "card_price_app",
+    "name": "Sluggr",
+    "short_name": "Sluggr",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "Identify baseball cards from a photo and track their prices.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

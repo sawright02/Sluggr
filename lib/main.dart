@@ -11,16 +11,16 @@ Future<void> main() async {
     url: SupabaseConfig.url,
     publishableKey: SupabaseConfig.publishableKey,
   );
-  runApp(const ProviderScope(child: CardPriceApp()));
+  runApp(const ProviderScope(child: SluggrApp()));
 }
 
-class CardPriceApp extends ConsumerWidget {
-  const CardPriceApp({super.key});
+class SluggrApp extends ConsumerWidget {
+  const SluggrApp({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return MaterialApp.router(
-      title: 'Card Price App',
+      title: 'Sluggr',
       routerConfig: ref.watch(routerProvider),
     );
   }

@@ -1,11 +1,15 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../data/card_catalog.dart';
 import '../data/providers.dart';
 import '../format.dart';
 import '../models/grade.dart';
+import '../router.dart';
 import 'add_to_collection_sheet.dart';
+import 'card_tile.dart';
 import 'page_body.dart';
 
 class CardScreen extends ConsumerWidget {
@@ -53,7 +57,7 @@ class _CardPricesState extends ConsumerState<_CardPrices> {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final (:listings, :sales) = widget.prices;
+    final CardPrices(:listings, :sales, :listingsStatus) = widget.prices;
     final grades = {
       for (final sale in sales) sale.grade,
       for (final listing in listings) listing.grade,
@@ -87,11 +91,14 @@ class _CardPricesState extends ConsumerState<_CardPrices> {
           ),
         ),
         const SizedBox(height: 16),
-        if (grade == null)
-          const PageMessage('No prices for this card yet.')
-        else ...[
-          const Text('Sample data. These are not real prices.'),
-          const SizedBox(height: 16),
+        if (grade == null) ...[
+          const PageMessage('No prices for this card yet.'),
+          if (listingsStatus != ListingsStatus.loaded)
+            _ListingsProblem(
+              status: listingsStatus,
+              cardId: widget.entry.card.id,
+            ),
+        ] else ...[
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -108,19 +115,35 @@ class _CardPricesState extends ConsumerState<_CardPrices> {
           if (gradeSales.firstOrNull case final latest?) ...[
             Text('Last sold', style: text.labelLarge),
             Text(formatCents(latest.priceCents), style: text.displaySmall),
-            Text(formatDate(latest.date)),
+            Text('${formatDate(latest.date)} · sample data'),
             const SizedBox(height: 24),
           ],
           Text('For sale now', style: text.titleLarge),
-          if (gradeListings.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              child: Text('No ${grade.label} copies for sale.'),
+          if (listingsStatus != ListingsStatus.loaded)
+            _ListingsProblem(
+              status: listingsStatus,
+              cardId: widget.entry.card.id,
+            )
+          else ...[
+            Text(
+              'Buy It Now listings on eBay. Prices don’t include shipping.',
+              style: text.bodySmall,
             ),
-          for (final listing in gradeListings)
-            _PriceRow(label: listing.title, cents: listing.priceCents),
+            if (gradeListings.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                child: Text('No ${grade.label} copies for sale.'),
+              ),
+            for (final listing in gradeListings)
+              _PriceRow(
+                label: listing.title,
+                cents: listing.priceCents,
+                url: listing.url,
+              ),
+          ],
           const SizedBox(height: 24),
           Text('Sold history', style: text.titleLarge),
+          Text('Sample data. These are not real sales.', style: text.bodySmall),
           if (gradeSales.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 16),
@@ -140,21 +163,61 @@ class _CardPricesState extends ConsumerState<_CardPrices> {
   }
 }
 
+/// Why there are no listings to show.
+class _ListingsProblem extends StatelessWidget {
+  const _ListingsProblem({required this.status, required this.cardId});
+
+  final ListingsStatus status;
+  final String cardId;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 16),
+      child: switch (status) {
+        ListingsStatus.signedOut => Row(
+          children: [
+            const Expanded(
+              child: Text('Sign in to see copies for sale on eBay.'),
+            ),
+            TextButton(
+              onPressed: () => context.push(signInPath(from: cardPath(cardId))),
+              child: const Text('Sign in'),
+            ),
+          ],
+        ),
+        _ => const Text(
+          'eBay listings aren’t loading right now. Try again shortly.',
+        ),
+      },
+    );
+  }
+}
+
 class _PriceRow extends StatelessWidget {
-  const _PriceRow({required this.label, required this.cents});
+  const _PriceRow({required this.label, required this.cents, this.url});
 
   final String label;
   final int cents;
+
+  /// Opened in the browser or eBay app when tapped.
+  final String? url;
 
   @override
   Widget build(BuildContext context) {
     return ListTile(
       contentPadding: EdgeInsets.zero,
-      title: Text(label),
+      title: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis),
       trailing: Text(
         formatCents(cents),
         style: Theme.of(context).textTheme.titleMedium,
       ),
+      onTap: url == null
+          ? null
+          : () => launchUrl(
+              Uri.parse(url!),
+              mode: LaunchMode.externalApplication,
+            ),
     );
   }
 }

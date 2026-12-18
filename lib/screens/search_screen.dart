@@ -20,7 +20,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Card Price App'),
+        title: const Text('Sluggr'),
         actions: [
           IconButton(
             tooltip: 'My collections',

@@ -1,6 +1,6 @@
-import 'package:card_price_app/data/card_photo_reader.dart';
-import 'package:card_price_app/data/providers.dart';
-import 'package:card_price_app/main.dart';
+import 'package:sluggr/data/card_photo_reader.dart';
+import 'package:sluggr/data/providers.dart';
+import 'package:sluggr/main.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -27,7 +27,7 @@ void main() {
           ...fakeBackend(),
           cardPhotoReaderProvider.overrideWithValue(reader),
         ],
-        child: const CardPriceApp(),
+        child: const SluggrApp(),
       ),
     );
     await tester.pumpAndSettle();
@@ -98,7 +98,7 @@ void main() {
             _FakeReader((_) async => null, isSupported: false),
           ),
         ],
-        child: const CardPriceApp(),
+        child: const SluggrApp(),
       ),
     );
     await tester.pumpAndSettle();

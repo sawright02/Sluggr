@@ -9,16 +9,22 @@ import 'auth_service.dart';
 import 'card_catalog.dart';
 import 'card_photo_reader.dart';
 import 'collection_repository.dart';
+import 'ebay_pricing_provider.dart';
 import 'mock_card_catalog.dart';
 import 'mock_pricing_provider.dart';
 import 'pricing_provider.dart';
 
-// Swap these two for real sources.
+// Swap for a real catalog.
 final cardCatalogProvider = Provider<CardCatalog>(
   (ref) => const MockCardCatalog(),
 );
+
+/// Live eBay listings; sold history is still sample data.
 final pricingProvider = Provider<PricingProvider>(
-  (ref) => const MockPricingProvider(),
+  (ref) => EbayPricingProvider(
+    Supabase.instance.client.functions,
+    sales: const MockPricingProvider(),
+  ),
 );
 
 final cardPhotoReaderProvider = Provider<CardPhotoReader>(
@@ -34,16 +40,53 @@ final cardProvider = FutureProvider.autoDispose.family<CatalogEntry?, String>(
   (ref, cardId) => ref.watch(cardCatalogProvider).find(cardId),
 );
 
-typedef CardPrices = ({List<ActiveListing> listings, List<PricePoint> sales});
+enum ListingsStatus {
+  loaded,
 
+  /// Listings need a signed-in user, and nobody is signed in.
+  signedOut,
+
+  /// Listings failed to load. Sales may still have loaded.
+  failed,
+}
+
+class CardPrices {
+  const CardPrices({
+    required this.sales,
+    this.listings = const [],
+    this.listingsStatus = ListingsStatus.loaded,
+  });
+
+  /// Newest first.
+  final List<PricePoint> sales;
+
+  /// Empty unless [listingsStatus] is [ListingsStatus.loaded].
+  final List<ActiveListing> listings;
+  final ListingsStatus listingsStatus;
+}
+
+/// A card's prices. Fails only if sales fail; listings fail on their own.
 final cardPricesProvider = FutureProvider.autoDispose
     .family<CardPrices, String>((ref, cardId) async {
       final source = ref.watch(pricingProvider);
-      final (listings, sales) = await (
-        source.activeListings(cardId),
+      final signedIn = ref.watch(currentUserProvider) != null;
+
+      Future<(List<ActiveListing>, ListingsStatus)> listings() async {
+        if (source.listingsNeedSignIn && !signedIn) {
+          return (const <ActiveListing>[], ListingsStatus.signedOut);
+        }
+        try {
+          return (await source.activeListings(cardId), ListingsStatus.loaded);
+        } catch (_) {
+          return (const <ActiveListing>[], ListingsStatus.failed);
+        }
+      }
+
+      final ((listed, status), sales) = await (
+        listings(),
         source.soldHistory(cardId),
       ).wait;
-      return (listings: listings, sales: sales);
+      return CardPrices(sales: sales, listings: listed, listingsStatus: status);
     });
 
 // Accounts and collections ----------------------------------------------

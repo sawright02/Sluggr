@@ -1,10 +1,12 @@
 import 'dart:async';
 
-import 'package:card_price_app/data/auth_service.dart';
-import 'package:card_price_app/data/collection_repository.dart';
-import 'package:card_price_app/data/providers.dart';
-import 'package:card_price_app/models/collection.dart';
-import 'package:card_price_app/models/grade.dart';
+import 'package:sluggr/data/auth_service.dart';
+import 'package:sluggr/data/collection_repository.dart';
+import 'package:sluggr/data/mock_pricing_provider.dart';
+import 'package:sluggr/data/pricing_provider.dart';
+import 'package:sluggr/data/providers.dart';
+import 'package:sluggr/models/collection.dart';
+import 'package:sluggr/models/grade.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 
 /// Stands in for Supabase sign-in. Accounts live in memory.
@@ -154,13 +156,15 @@ class FakeCollectionRepository implements CollectionRepository {
   }
 }
 
-/// Replaces Supabase with in-memory fakes.
+/// Replaces Supabase with in-memory fakes, and prices with sample data.
 List<Override> fakeBackend({
   AuthService? auth,
   CollectionRepository? collections,
+  PricingProvider? pricing,
 }) => [
   authServiceProvider.overrideWithValue(auth ?? FakeAuthService()),
   collectionRepositoryProvider.overrideWithValue(
     collections ?? FakeCollectionRepository(),
   ),
+  pricingProvider.overrideWithValue(pricing ?? const MockPricingProvider()),
 ];

@@ -1,4 +1,4 @@
-# Baseball Card Price App: Spec (v1)
+# Sluggr: Baseball Card Price App Spec (v1)
 
 ## Goal
 A mobile and web app that identifies a baseball card from a photo and shows current prices: active eBay listings plus sold-price history by grade. Users have accounts and can save cards to collections with an estimated total value.

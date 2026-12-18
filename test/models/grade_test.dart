@@ -1,4 +1,4 @@
-import 'package:card_price_app/models/grade.dart';
+import 'package:sluggr/models/grade.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

@@ -1,4 +1,4 @@
-name: card_price_app
+name: sluggr
 description: "Identify baseball cards from a photo and track their prices."
 publish_to: 'none'
 version: 0.1.0+1
@@ -16,6 +16,7 @@ dependencies:
   intl: ^0.20.3
   material_ui: ^1.1.0
   supabase_flutter: ^2.18.5
+  url_launcher: ^6.3.3
 
 dev_dependencies:
   flutter_test:

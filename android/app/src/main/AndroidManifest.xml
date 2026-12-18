@@ -2,7 +2,7 @@
     <!-- Sign-in and collections are stored in Supabase. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="card_price_app"
+        android:label="Sluggr"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

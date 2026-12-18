@@ -1,9 +1,10 @@
-import 'package:card_price_app/models/card_set.dart';
-import 'package:card_price_app/models/collection.dart';
-import 'package:card_price_app/models/grade.dart';
-import 'package:card_price_app/models/price_point.dart';
-import 'package:card_price_app/models/sport.dart';
-import 'package:card_price_app/models/trading_card.dart';
+import 'package:sluggr/models/active_listing.dart';
+import 'package:sluggr/models/card_set.dart';
+import 'package:sluggr/models/collection.dart';
+import 'package:sluggr/models/grade.dart';
+import 'package:sluggr/models/price_point.dart';
+import 'package:sluggr/models/sport.dart';
+import 'package:sluggr/models/trading_card.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -78,5 +79,18 @@ void main() {
       (item.id, item.collectionId, item.cardId, item.grade, item.quantity),
       ('i1', 'col1', 'c1', Grade.raw, 2),
     );
+  });
+
+  test('ActiveListing, as the ebay-listings function sends it', () {
+    final listing = ActiveListing.fromJson({
+      'title': '1989 Upper Deck Ken Griffey Jr. #1 BGS 9.5',
+      'grade': 'bgs-9.5',
+      'price_cents': 45000,
+      'url': 'https://www.ebay.com/itm/1',
+      'image_url': null,
+    });
+    expect(listing.grade, Grade.graded(Grader.bgs, 9.5));
+    expect(listing.priceCents, 45000);
+    expect(listing.url, 'https://www.ebay.com/itm/1');
   });
 }

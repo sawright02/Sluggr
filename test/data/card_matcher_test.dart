@@ -1,6 +1,6 @@
-import 'package:card_price_app/data/mock_card_catalog.dart';
+import 'package:sluggr/data/mock_card_catalog.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:card_price_app/data/sample_cards.dart';
+import 'package:sluggr/data/sample_cards.dart';
 
 void main() {
   Future<List<String>> identify(String text) async => [

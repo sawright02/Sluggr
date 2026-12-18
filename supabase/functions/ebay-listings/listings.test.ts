@@ -74,6 +74,36 @@ test('matches only the right card', () => {
   assert.ok(matchesCard('2018 Topps Update Ronald Acuna Jr. RC #US250', acuna));
 });
 
+test('drops the wrong cards seen for the 2011 Trout', () => {
+  // Real listings from the card's page on 2026-12-18.
+  assert.ok(!matchesCard(
+    '2020 Topps Project 2020 - 2011 Topps Update Mike Trout #51 Ben Baller #US175',
+    trout,
+  ));
+  assert.ok(!matchesCard(
+    '2011 Topps Update #US175 Mike Trout Diamond Anniversary Authentic Diamonds',
+    trout,
+  ));
+  assert.ok(!matchesCard(
+    'Topps 2011 Bowman Draft Picks & Prospects Mike Trout RC #101 Angels Mint',
+    trout,
+  ));
+  assert.ok(matchesCard(
+    'Topps 2011 Update Series Mike Trout Rookie Base #US175 Los Angeles Angels',
+    trout,
+  ));
+  assert.ok(matchesCard('Mike Trout Topps 2011 Update Series US175 Rookie Card', trout));
+});
+
+test('needs the year, set and card number', () => {
+  assert.ok(matchesCard('2011 Topps Update Mike Trout US-175 RC', trout));
+  assert.ok(matchesCard('2011 Topps Update Mike Trout US 175 RC', trout));
+  assert.ok(!matchesCard('2011 Topps Update Mike Trout RC', trout));
+  assert.ok(!matchesCard('2011 Topps Update Mike Trout US1750', trout));
+  assert.ok(!matchesCard('2012 Topps Update Mike Trout US175', trout));
+  assert.ok(!matchesCard('2011 Topps Mike Trout US175', trout));
+});
+
 test('builds listings from eBay results, skipping unusable ones', () => {
   const listings = toListings(
     [

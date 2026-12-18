@@ -95,7 +95,7 @@ export function priceCents(
     : null;
 }
 
-// Words that mark a different card than the base one, or more than one card.
+// Words that mark a parallel or other version of the base card.
 const notBaseCard = [
   'gold',
   'refractor',
@@ -105,8 +105,33 @@ const notBaseCard = [
   'sparkle',
   'rainbow',
   'foil',
+  'diamond',
+  'anniversary',
+  'cognac',
+  'platinum',
+  'chrome',
+  'mini',
+  'sapphire',
+  'vintage stock',
+  'independence day',
+  'camo',
 ];
-const notOneRealCard = ['lot', 'reprint', 'custom', 'digital', 'rp', 'facsimile'];
+// Words that mark more than one card, or not the original card: lots,
+// reprints, and later sets that reuse old designs such as Topps Project 2020.
+const notOneRealCard = [
+  'lot',
+  'reprint',
+  'custom',
+  'digital',
+  'rp',
+  'facsimile',
+  'replica',
+  'novelty',
+  'aceo',
+  'project',
+  'project70',
+  'archives',
+];
 
 function hasPhrase(folded: string, phrase: string): boolean {
   return ` ${folded} `.includes(` ${phrase} `);
@@ -122,10 +147,31 @@ function surname(player: string): string {
   return words[words.length - 1];
 }
 
-/** Whether a listing title looks like this exact card. */
+/**
+ * Whether [folded] names card [number], allowing a space or hyphen between
+ * its letters and digits, as in "US175", "US 175" and "US-175".
+ */
+function hasCardNumber(folded: string, number: string): boolean {
+  const parts = fold(number).replace(/ /g, '').match(/[a-z]+|[0-9]+/g);
+  if (!parts) return false;
+  const pattern = parts.join(' ?');
+  return new RegExp(`(?<![a-z0-9])${pattern}(?![a-z0-9])`).test(folded);
+}
+
+/**
+ * Whether a listing title looks like this exact card: the player's surname,
+ * the year, every word of the set's name and the card number, and nothing
+ * that marks a different version. Titles that leave any of these out are
+ * dropped, since a wrong price misleads more than a missing one.
+ */
 export function matchesCard(title: string, card: Card): boolean {
   const folded = fold(title);
   if (!hasPhrase(folded, surname(card.player))) return false;
+  if (!hasPhrase(folded, String(card.year))) return false;
+  if (!fold(card.setName).split(' ').every((word) => hasPhrase(folded, word))) {
+    return false;
+  }
+  if (!hasCardNumber(folded, card.number)) return false;
   if (notOneRealCard.some((word) => hasPhrase(folded, word))) return false;
   if (card.variant) {
     return fold(card.variant)

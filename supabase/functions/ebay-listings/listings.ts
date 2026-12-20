@@ -1,9 +1,6 @@
 // Turns eBay search results into listings for one card. No Deno or network
 // code here, so Node can test it (see listings.test.ts).
 
-/** eBay's "Trading Card Singles" category, under Sports Trading Cards. */
-export const tradingCardSinglesCategory = '261328';
-
 /** eBay's condition id for graded trading cards. */
 const gradedConditionId = '2750';
 

@@ -14,6 +14,9 @@ class CatalogEntry {
 }
 
 abstract interface class CardCatalog {
+  /// Whether [search] needs a signed-in user.
+  bool get searchNeedsSignIn;
+
   /// Cards matching every word in [query], in any order. Empty if [query] is
   /// blank.
   Future<List<CatalogEntry>> search(String query);

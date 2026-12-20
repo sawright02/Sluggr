@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:sluggr/data/auth_service.dart';
+import 'package:sluggr/data/card_catalog.dart';
 import 'package:sluggr/data/collection_repository.dart';
+import 'package:sluggr/data/mock_card_catalog.dart';
 import 'package:sluggr/data/mock_pricing_provider.dart';
 import 'package:sluggr/data/pricing_provider.dart';
 import 'package:sluggr/data/providers.dart';
@@ -179,13 +181,16 @@ class FakeCollectionRepository implements CollectionRepository {
   }
 }
 
-/// Replaces Supabase with in-memory fakes, and prices with sample data.
+/// Replaces Supabase with in-memory fakes, and the catalog and prices with
+/// sample data.
 List<Override> fakeBackend({
   AuthService? auth,
   CollectionRepository? collections,
   PricingProvider? pricing,
+  CardCatalog? catalog,
 }) => [
   authServiceProvider.overrideWithValue(auth ?? FakeAuthService()),
+  cardCatalogProvider.overrideWithValue(catalog ?? const MockCardCatalog()),
   collectionRepositoryProvider.overrideWithValue(
     collections ?? FakeCollectionRepository(),
   ),

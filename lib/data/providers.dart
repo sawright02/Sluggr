@@ -10,13 +10,13 @@ import 'card_catalog.dart';
 import 'card_photo_reader.dart';
 import 'collection_repository.dart';
 import 'ebay_pricing_provider.dart';
-import 'mock_card_catalog.dart';
 import 'mock_pricing_provider.dart';
 import 'pricing_provider.dart';
+import 'supabase_card_catalog.dart';
 
-// Swap for a real catalog.
+/// The catalog in Supabase, which grows from eBay listings as people search.
 final cardCatalogProvider = Provider<CardCatalog>(
-  (ref) => const MockCardCatalog(),
+  (ref) => SupabaseCardCatalog(Supabase.instance.client),
 );
 
 /// Live eBay listings; sold history is still sample data.

@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/providers.dart';
+import '../router.dart';
 import 'card_tile.dart';
 import 'page_body.dart';
 
@@ -50,12 +51,25 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   prefixIcon: Icon(Icons.search),
                   border: OutlineInputBorder(),
                 ),
-                onChanged: (value) => setState(() => _query = value.trim()),
+                // Searches can call eBay, so wait for the whole query.
+                onSubmitted: (value) {
+                  final query = value.trim();
+                  // Submitting again retries, rather than showing the last
+                  // result or error for the same words.
+                  ref.invalidate(cardSearchProvider(query));
+                  setState(() => _query = query);
+                },
+                onChanged: (value) {
+                  if (value.trim().isEmpty) setState(() => _query = '');
+                },
               ),
             ),
             Expanded(
               child: _query.isEmpty
-                  ? const PageMessage('Search for a card to see its prices.')
+                  ? const PageMessage(
+                      'Search for a card to see its prices, as in '
+                      '“trout 2011 topps update”.',
+                    )
                   : _Results(query: _query),
             ),
           ],
@@ -72,6 +86,16 @@ class _Results extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final signedIn = ref.watch(currentUserProvider) != null;
+    if (ref.watch(cardCatalogProvider).searchNeedsSignIn && !signedIn) {
+      return PageMessage(
+        'Sign in to search for cards.',
+        action: FilledButton(
+          onPressed: () => context.push(signInPath(from: '/')),
+          child: const Text('Sign in'),
+        ),
+      );
+    }
     return switch (ref.watch(cardSearchProvider(query))) {
       AsyncValue(value: final entries?) when entries.isEmpty => PageMessage(
         'No cards match “$query”.',
@@ -91,7 +115,16 @@ class _Results extends ConsumerWidget {
       AsyncValue(hasError: true) => const PageMessage(
         'Search isn’t working right now. Try again shortly.',
       ),
-      _ => const Center(child: CircularProgressIndicator()),
+      _ => const Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CircularProgressIndicator(),
+            SizedBox(height: 16),
+            Text('Searching eBay listings…'),
+          ],
+        ),
+      ),
     };
   }
 }

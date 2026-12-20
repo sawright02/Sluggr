@@ -1,3 +1,5 @@
+import 'package:sluggr/data/card_catalog.dart';
+import 'package:sluggr/data/mock_card_catalog.dart';
 import 'package:sluggr/data/pricing_provider.dart';
 import 'package:sluggr/main.dart';
 import 'package:sluggr/models/active_listing.dart';
@@ -22,9 +24,39 @@ class _BrokenPricing implements PricingProvider {
       throw Exception('down');
 }
 
+/// The sample catalog, but needing sign-in to search, like the live one.
+class _SignInCatalog implements CardCatalog {
+  static const _sample = MockCardCatalog();
+  var searches = 0;
+
+  /// Searches that fail before searching works.
+  var failures = 0;
+
+  @override
+  bool get searchNeedsSignIn => true;
+
+  @override
+  Future<List<CatalogEntry>> search(String query) async {
+    searches++;
+    if (failures > 0) {
+      failures--;
+      throw Exception('eBay is down');
+    }
+    return _sample.search(query);
+  }
+
+  @override
+  Future<List<CatalogEntry>> identify(String photoText) =>
+      _sample.identify(photoText);
+
+  @override
+  Future<CatalogEntry?> find(String cardId) => _sample.find(cardId);
+}
+
 void main() {
   Future<void> search(WidgetTester tester, String query) async {
     await tester.enterText(find.byType(TextField), query);
+    await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
   }
 
@@ -95,5 +127,67 @@ void main() {
     await tester.tap(find.text('Ken Griffey Jr.'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Prices aren’t loading'), findsOneWidget);
+  });
+
+  testWidgets('searches only once the query is submitted', (tester) async {
+    final catalog = _SignInCatalog();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: fakeBackend(
+          catalog: catalog,
+          auth: FakeAuthService(signedIn: FakeAuthService.user),
+        ),
+        child: const SluggrApp(),
+      ),
+    );
+    await tester.enterText(find.byType(TextField), 'griffey');
+    await tester.pumpAndSettle();
+    expect(catalog.searches, 0);
+    expect(find.text('Ken Griffey Jr.'), findsNothing);
+
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(catalog.searches, 1);
+    expect(find.text('Ken Griffey Jr.'), findsOneWidget);
+  });
+
+  testWidgets('asks signed-out users to sign in to search', (tester) async {
+    final catalog = _SignInCatalog();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: fakeBackend(catalog: catalog),
+        child: const SluggrApp(),
+      ),
+    );
+    await search(tester, 'griffey');
+    expect(find.text('Sign in to search for cards.'), findsOneWidget);
+    expect(catalog.searches, 0);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign in to save cards to your collections.'), findsOne);
+  });
+
+  testWidgets('submitting the same search again retries it', (tester) async {
+    final catalog = _SignInCatalog()..failures = 1;
+    await tester.pumpWidget(
+      ProviderScope(
+        retry: (count, error) => null,
+        overrides: fakeBackend(
+          catalog: catalog,
+          auth: FakeAuthService(signedIn: FakeAuthService.user),
+        ),
+        child: const SluggrApp(),
+      ),
+    );
+    await search(tester, 'griffey');
+    expect(find.textContaining('Search isn’t working'), findsOneWidget);
+
+    // Submitting moves focus off the box, so go back to it first.
+    await tester.tap(find.byType(TextField));
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(catalog.searches, 2);
+    expect(find.text('Ken Griffey Jr.'), findsOneWidget);
   });
 }

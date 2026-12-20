@@ -8,8 +8,14 @@
 
 import { withSupabase } from 'npm:@supabase/server@1';
 
-import { EbayError, searchCards } from './ebay.ts';
-import { type Card, type Listing, searchQuery, toListings } from './listings.ts';
+import { EbayError, EbayNotSetUp, searchItems } from '../_shared/ebay.ts';
+import {
+  type Card,
+  type ItemSummary,
+  type Listing,
+  searchQuery,
+  toListings,
+} from './listings.ts';
 
 const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -25,12 +31,6 @@ function error(status: number, message: string): Response {
 export default {
   fetch: withSupabase({ auth: 'user' }, async (request, ctx) => {
     if (request.method !== 'POST') return error(405, 'Use POST.');
-
-    const clientId = Deno.env.get('EBAY_CLIENT_ID');
-    const clientSecret = Deno.env.get('EBAY_CLIENT_SECRET');
-    if (!clientId || !clientSecret) {
-      return error(503, 'eBay is not set up yet.');
-    }
 
     const body = await request.json().catch(() => null);
     const cardId = body?.card_id;
@@ -61,14 +61,18 @@ export default {
     };
 
     try {
-      const items = await searchCards(searchQuery(card), {
-        clientId,
-        clientSecret,
+      const body = await searchItems(searchQuery(card), {
+        filter: 'buyingOptions:{FIXED_PRICE}',
+        limit: '100',
       });
+      const items = (body.itemSummaries as ItemSummary[] | undefined) ?? [];
       const listings = toListings(items, card);
       cache.set(cardId, { listings, expiresAt: Date.now() + cacheMillis });
       return Response.json({ listings });
     } catch (e) {
+      if (e instanceof EbayNotSetUp) {
+        return error(503, 'eBay is not set up yet.');
+      }
       if (e instanceof EbayError) {
         console.error(e.message);
         return error(502, 'eBay is not responding.');

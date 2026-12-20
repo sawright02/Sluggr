@@ -20,18 +20,29 @@ class PageBody extends StatelessWidget {
   }
 }
 
-/// A short centered message in place of content.
+/// A short centered message in place of content, with an optional action
+/// below it.
 class PageMessage extends StatelessWidget {
-  const PageMessage(this.text, {super.key});
+  const PageMessage(this.text, {this.action, super.key});
 
   final String text;
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
-        child: Text(text, textAlign: TextAlign.center),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(text, textAlign: TextAlign.center),
+            if (action case final action?) ...[
+              const SizedBox(height: 12),
+              action,
+            ],
+          ],
+        ),
       ),
     );
   }

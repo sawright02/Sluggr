@@ -217,6 +217,34 @@ function mostCommon(values: string[]): string {
   return [...counts.entries()].sort((a, b) => b[1] - a[1])[0][0];
 }
 
+/** A search that finds fewer cards than this may be too broad. */
+const fewCards = 5;
+
+/** Sets looked inside for a broad search. */
+const setsToTry = 3;
+
+/**
+ * Narrower searches to try when [query] is broad, as with a player's name
+ * alone: its listings are then nearly all different cards, so few agree. Each
+ * adds one of the sets listed most. None if enough was [found] or the query
+ * already names a year.
+ */
+export function narrowerQueries(
+  query: string,
+  found: number,
+  distributions: AspectDistribution[],
+): string[] {
+  if (found >= fewCards || seasonYear(query) !== null) return [];
+  const sets =
+    distributions.find((d) => d.localizedAspectName === 'Set')
+      ?.aspectValueDistributions ?? [];
+  return sets
+    .filter((set) => seasonYear(set.localizedAspectValue) !== null)
+    .sort((a, b) => b.matchCount - a.matchCount)
+    .slice(0, setsToTry)
+    .map((set) => `${query} ${set.localizedAspectValue}`);
+}
+
 /** Lowercase and single-spaced, for caching searches. */
 export function normalizeQuery(query: string): string {
   return fold(query);

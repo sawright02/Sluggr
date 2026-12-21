@@ -7,8 +7,11 @@
 // A query not searched in the last week is looked up on eBay: one search for
 // listings and a summary of their item specifics, then each listing's full
 // details, one call apiece. Listings that agree on a card's player, year,
-// set, number and parallel become catalog cards. The cards found are kept
-// with the query, so searching it again costs eBay nothing.
+// set, number and parallel become catalog cards. A broad query that finds few
+// cards is searched again within the sets listed most. The cards found are
+// kept with the query, so searching it again costs eBay nothing.
+//
+// Cards already in the catalog that fit the query are added to the results.
 
 import { withSupabase } from 'npm:@supabase/server@1';
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
@@ -24,18 +27,29 @@ import {
   type CardCandidate,
   type Item,
   candidates,
+  matchesQuery,
+  narrowerQueries,
   normalizeQuery,
   sameCard,
 } from './catalog.ts';
 
 /**
  * Listings read per new query, each one eBay call. eBay allows 5,000 calls a
- * day, so this allows about 230 new queries a day.
+ * day: about 230 new queries, or 90 broad ones.
  */
 const listingsRead = 20;
 
-/** Cards returned at most. */
+/** Listings read in each set tried for a broad query. */
+const listingsReadPerSet = 10;
+
+/** Cards added from eBay per query at most. */
 const maxCards = 20;
+
+/** Cards returned at most, with those already in the catalog. */
+const maxResults = 50;
+
+/** Rows the database returns at once. */
+const pageSize = 1000;
 
 /** How long a query's results stand before eBay is asked again. */
 const searchFreshMillis = 7 * 24 * 60 * 60 * 1000;
@@ -74,6 +88,32 @@ async function entries(db: SupabaseClient, cardIds: string[]) {
     const { card_sets: set, ...card } = row;
     return [{ card, set }];
   });
+}
+
+/** Cards already in the catalog that fit [query], newest first. */
+async function savedMatches(
+  db: SupabaseClient,
+  query: string,
+): Promise<string[]> {
+  const matches: { id: string; year: number }[] = [];
+  for (let from = 0; ; from += pageSize) {
+    const { data, error: dbError } = await db
+      .from('cards')
+      .select(`${cardColumns}, card_sets(name)`)
+      .order('id')
+      .range(from, from + pageSize - 1);
+    if (dbError) throw dbError;
+    const rows = data as unknown as (CardRow & {
+      card_sets: { name: string };
+    })[];
+    for (const row of rows) {
+      if (matchesQuery({ ...row, setName: row.card_sets.name }, query)) {
+        matches.push(row);
+      }
+    }
+    if (rows.length < pageSize) break;
+  }
+  return matches.sort((a, b) => b.year - a.year).map((card) => card.id);
 }
 
 /** The set's id, adding it if it's new. Names match ignoring case. */
@@ -132,27 +172,53 @@ async function cardId(
   return data.id;
 }
 
+/** The top listings for [query], in full, and a summary of all of them. */
+async function readListings(query: string, count: number) {
+  const body = await searchItems(query, {
+    fieldgroups: 'ASPECT_REFINEMENTS,MATCHING_ITEMS',
+    limit: String(count),
+  });
+  const ids = ((body.itemSummaries as { itemId?: string }[] | undefined) ?? [])
+    .flatMap((summary) => (summary.itemId ? [summary.itemId] : []))
+    .slice(0, count);
+  const refinement = body.refinement as
+    | { aspectDistributions?: AspectDistribution[] }
+    | undefined;
+  return {
+    items: (await getItems(ids)) as (Item & { itemId?: string })[],
+    distributions: refinement?.aspectDistributions ?? [],
+  };
+}
+
 /** Cards for [query] from eBay, saved to the catalog, best first. */
 async function searchEbay(
   db: SupabaseClient,
   query: string,
 ): Promise<string[]> {
-  const body = await searchItems(query, {
-    fieldgroups: 'ASPECT_REFINEMENTS,MATCHING_ITEMS',
-    limit: String(listingsRead),
-  });
-  const ids = ((body.itemSummaries as { itemId?: string }[] | undefined) ?? [])
-    .flatMap((summary) => (summary.itemId ? [summary.itemId] : []))
-    .slice(0, listingsRead);
-  const items = (await getItems(ids)) as Item[];
-  const refinement = body.refinement as
-    | { aspectDistributions?: AspectDistribution[] }
-    | undefined;
-  const found = candidates(
-    items,
-    refinement?.aspectDistributions ?? [],
-    query,
-  ).slice(0, maxCards);
+  const { items, distributions } = await readListings(query, listingsRead);
+  let found = candidates(items, distributions, query);
+
+  const narrower = narrowerQueries(query, found.length, distributions);
+  if (narrower.length > 0) {
+    const results = await Promise.allSettled(
+      narrower.map((q) => readListings(q, listingsReadPerSet)),
+    );
+    // The same listing can turn up twice, but should count once.
+    const seen = new Set(items.map((item) => item.itemId));
+    for (const result of results) {
+      if (result.status === 'rejected') {
+        console.error('Narrower search failed:', result.reason);
+        continue;
+      }
+      for (const item of result.value.items) {
+        if (item.itemId && seen.has(item.itemId)) continue;
+        seen.add(item.itemId);
+        items.push(item);
+      }
+    }
+    found = candidates(items, distributions, query);
+  }
+  found = found.slice(0, maxCards);
   if (found.length === 0) return [];
 
   const { data: sport, error: sportError } = await db
@@ -187,31 +253,46 @@ export default {
       .eq('query', query)
       .maybeSingle();
     if (cacheError) return error(500, 'Could not read the catalog.');
-    if (
-      cached &&
-      Date.now() - new Date(cached.searched_at).getTime() < searchFreshMillis
-    ) {
-      return Response.json({ cards: await entries(db, cached.card_ids) });
-    }
+    const earlier: string[] = cached?.card_ids ?? [];
+
+    /** The cards given, then others in the catalog that fit the query. */
+    const respond = async (cardIds: string[]) => {
+      const all = new Set([...cardIds, ...(await savedMatches(db, query))]);
+      return Response.json({
+        cards: await entries(db, [...all].slice(0, maxResults)),
+      });
+    };
 
     try {
+      if (
+        earlier.length > 0 &&
+        Date.now() - new Date(cached!.searched_at).getTime() < searchFreshMillis
+      ) {
+        return await respond(earlier);
+      }
       const cardIds = await searchEbay(db, query);
-      const { error: saveError } = await db.from('catalog_searches').upsert({
-        query,
-        card_ids: cardIds,
-        searched_at: new Date().toISOString(),
-      });
-      if (saveError) throw saveError;
-      return Response.json({ cards: await entries(db, cardIds) });
+      // Finding nothing isn't kept, so the next search tries again.
+      if (cardIds.length > 0) {
+        const { error: saveError } = await db.from('catalog_searches').upsert({
+          query,
+          card_ids: cardIds,
+          searched_at: new Date().toISOString(),
+        });
+        if (saveError) throw saveError;
+      }
+      return await respond(cardIds);
     } catch (e) {
       if (e instanceof EbayNotSetUp) {
         return error(503, 'eBay is not set up yet.');
       }
       if (e instanceof EbayError) {
         console.error(e.message);
-        // Fall back to what an older search found, if anything.
-        if (cached) {
-          return Response.json({ cards: await entries(db, cached.card_ids) });
+        // Fall back to the catalog, if it has anything that fits.
+        const saved = new Set([...earlier, ...(await savedMatches(db, query))]);
+        if (saved.size > 0) {
+          return Response.json({
+            cards: await entries(db, [...saved].slice(0, maxResults)),
+          });
         }
         return error(502, 'eBay is not responding.');
       }

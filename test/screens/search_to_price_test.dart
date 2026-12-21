@@ -91,7 +91,7 @@ void main() {
       ProviderScope(overrides: fakeBackend(), child: const SluggrApp()),
     );
     await search(tester, 'zzz');
-    expect(find.text('No cards match “zzz”.'), findsOneWidget);
+    expect(find.textContaining('No cards match “zzz”.'), findsOneWidget);
   });
 
   testWidgets('says when a card has no prices', (tester) async {

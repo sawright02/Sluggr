@@ -10,6 +10,7 @@ import {
   cleanNumber,
   listedCard,
   matchesQuery,
+  narrowerQueries,
   sameCard,
   seasonYear,
 } from './catalog.ts';
@@ -156,6 +157,18 @@ test('groups listings into cards that enough of them agree on', () => {
       ['Mike Trout', 'Topps Update', 'US175', 'Gold', 2],
     ],
   );
+});
+
+test('narrows a broad search to the sets listed most', () => {
+  assert.deepEqual(narrowerQueries('trout', 0, distributions), [
+    'trout 2020 Topps Project 2020',
+    'trout 2011 Topps Update Series',
+    'trout 2011 Topps',
+  ]);
+  // Enough cards already, a year already given, or no sets to try.
+  assert.deepEqual(narrowerQueries('trout', 5, distributions), []);
+  assert.deepEqual(narrowerQueries('trout 2011', 0, distributions), []);
+  assert.deepEqual(narrowerQueries('trout', 0, []), []);
 });
 
 test('knows the same card despite spelling', () => {

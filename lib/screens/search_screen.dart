@@ -124,7 +124,8 @@ class _Results extends ConsumerWidget {
     }
     return switch (ref.watch(cardSearchProvider(query))) {
       AsyncValue(value: final entries?) when entries.isEmpty => PageMessage(
-        'No cards match “$query”.',
+        'No cards match “$query”. Try adding a year or set, as in '
+        '“trout 2011 topps update”.',
       ),
       AsyncValue(value: final entries?) => ListView.builder(
         // Keeps the last result clear of the scan button.

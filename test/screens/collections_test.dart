@@ -149,6 +149,40 @@ void main() {
     expect(find.text('Derek Jeter'), findsNothing);
   });
 
+  testWidgets('flags prices that rest on very few listings', (tester) async {
+    auth = FakeAuthService(signedIn: FakeAuthService.user);
+    final binder = await repository.createCollection('Binder');
+    Future<void> add(String cardId, Grade grade, int quantity) =>
+        repository.addCard(
+          collectionId: binder.id,
+          cardId: cardId,
+          grade: grade,
+          quantity: quantity,
+        );
+    await add(SampleCards.griffey1989, Grade.graded(Grader.bgs, 9.5), 2);
+    await add(SampleCards.jeter1993, Grade.raw, 1); // From 3 listings.
+    await add(SampleCards.mantle1952, Grade.raw, 1); // No price.
+    await start(tester, path: '/collections/${binder.id}');
+
+    // Still counted: 2 × $200 + $150.
+    expect(find.text(r'$550.00'), findsOneWidget);
+    expect(
+      find.text('2 cards with a rough price, from only 1 or 2 listings.'),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.ancestor(
+          of: find.text('Ken Griffey Jr.'),
+          matching: find.byType(Card),
+        ),
+        matching: find.text('Rough price: from only 1 eBay listing'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Rough price'), findsOneWidget);
+  });
+
   testWidgets('deletes a collection after confirming', (tester) async {
     auth = FakeAuthService(signedIn: FakeAuthService.user);
     final binder = await repository.createCollection('Binder');

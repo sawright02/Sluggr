@@ -116,6 +116,11 @@ class _Items extends ConsumerWidget {
             '${cardCountLabel(value.unpricedCount)} with no price, '
             'not counted.',
           ),
+        if (value.roughCount > 0)
+          Text(
+            '${cardCountLabel(value.roughCount)} with a rough price, '
+            'from only 1 or 2 listings.',
+          ),
         const SizedBox(height: 8),
         Text(
           'Each card is valued at its typical eBay asking price for its grade. '
@@ -185,6 +190,23 @@ class _ItemTile extends StatelessWidget {
                 ? null
                 : () => context.push(cardPath(entry.card.id)),
           ),
+          if (valued.price case final price? when price.isRough)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                children: [
+                  const Icon(Icons.info_outline, size: 16),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'Rough price: from only ${price.listings} eBay '
+                      '${price.listings == 1 ? 'listing' : 'listings'}',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           Padding(
             padding: const EdgeInsets.only(left: 16, right: 4, bottom: 4),
             child: Row(

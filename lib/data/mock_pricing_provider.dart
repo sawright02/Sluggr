@@ -56,7 +56,8 @@ class MockPricingProvider implements PricingProvider {
           AskingPrice(
             cardId: cardId,
             grade: grade,
-            listings: 3,
+            // BGS 9.5 has too few to be a typical price.
+            listings: grade == Grade.graded(Grader.bgs, 9.5) ? 1 : 3,
             priceCents: base * multiplier * percent ~/ 100,
             date: DateTime(2026, 12 - index, 10),
           ),

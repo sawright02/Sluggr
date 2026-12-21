@@ -46,7 +46,7 @@ AskingPrice _price(int cents, DateTime date) => AskingPrice(
 );
 
 void main() {
-  Future<int?> value(PricingProvider pricing, {Grade grade = Grade.raw}) {
+  Future<int?> value(PricingProvider pricing, {Grade grade = Grade.raw}) async {
     final container = ProviderContainer(
       retry: (count, error) => null,
       overrides: fakeBackend(pricing: pricing),
@@ -54,7 +54,7 @@ void main() {
     addTearDown(container.dispose);
     final provider = cardValueProvider(('card', grade));
     container.listen(provider, (_, _) {});
-    return container.read(provider.future);
+    return (await container.read(provider.future))?.priceCents;
   }
 
   test('uses a price saved today without asking eBay', () async {
@@ -95,5 +95,6 @@ void main() {
     });
     expect(price.grade, Grade.graded(Grader.psa, 10));
     expect(price.date, DateTime(2026, 12, 21));
+    expect(price.isRough, isTrue); // Only two listings.
   });
 }

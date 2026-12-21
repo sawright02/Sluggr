@@ -28,6 +28,10 @@ class AskingPrice {
   /// How many listings [priceCents] is based on.
   final int listings;
 
+  /// Whether too few listings back this price to call it typical: one or two
+  /// sellers may be asking far more or less than most would.
+  bool get isRough => listings < 3;
+
   /// A calendar date in UTC; the time part is always midnight.
   final DateTime date;
 }

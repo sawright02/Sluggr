@@ -142,14 +142,14 @@ final _currentAskingProvider = FutureProvider.autoDispose
 /// What one copy of a card at a grade typically lists for: its latest asking
 /// price at that grade, or null if it has none.
 final cardValueProvider = FutureProvider.autoDispose
-    .family<int?, (String cardId, Grade grade)>((ref, key) async {
+    .family<AskingPrice?, (String cardId, Grade grade)>((ref, key) async {
       final (cardId, grade) = key;
       final prices = await ref.watch(_currentAskingProvider(cardId).future);
-      return prices.where((p) => p.grade == grade).firstOrNull?.priceCents;
+      return prices.where((p) => p.grade == grade).firstOrNull;
     });
 
 class ValuedItem {
-  const ValuedItem({required this.item, this.entry, this.unitCents});
+  const ValuedItem({required this.item, this.entry, this.price});
 
   final CollectionItem item;
 
@@ -157,7 +157,9 @@ class ValuedItem {
   final CatalogEntry? entry;
 
   /// Null if there is no price for the card at this grade.
-  final int? unitCents;
+  final AskingPrice? price;
+
+  int? get unitCents => price?.priceCents;
 
   int? get totalCents => unitCents == null ? null : unitCents! * item.quantity;
 }
@@ -177,7 +179,12 @@ class CollectionValue {
 
   /// Copies with no price, left out of [totalCents].
   int get unpricedCount => items
-      .where((item) => item.unitCents == null)
+      .where((item) => item.price == null)
+      .fold(0, (sum, item) => sum + item.item.quantity);
+
+  /// Copies whose price rests on very few listings, counted in [totalCents].
+  int get roughCount => items
+      .where((item) => item.price?.isRough ?? false)
       .fold(0, (sum, item) => sum + item.item.quantity);
 }
 
@@ -197,7 +204,7 @@ final collectionValueProvider = FutureProvider.autoDispose
             ref.watch(cardValueProvider((item.cardId, item.grade)).future),
           ).wait.then(
             (result) =>
-                ValuedItem(item: item, entry: result.$1, unitCents: result.$2),
+                ValuedItem(item: item, entry: result.$1, price: result.$2),
           ),
       ]);
       items.sort(

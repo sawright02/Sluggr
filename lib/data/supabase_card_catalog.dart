@@ -43,8 +43,8 @@ class SupabaseCardCatalog implements CardCatalog {
     ];
   }
 
-  /// Ranks cards already in the catalog. A card nobody has searched for yet
-  /// can't be identified from a photo.
+  /// Ranks cards already in the catalog. Use `searchFromPhoto` for a card
+  /// nobody has searched for yet.
   @override
   Future<List<CatalogEntry>> identify(String photoText) async {
     final rows = await _client

@@ -1,5 +1,9 @@
+import 'package:sluggr/data/auth_service.dart';
+import 'package:sluggr/data/card_catalog.dart';
 import 'package:sluggr/data/card_photo_reader.dart';
+import 'package:sluggr/data/mock_card_catalog.dart';
 import 'package:sluggr/data/providers.dart';
+import 'package:sluggr/data/sample_cards.dart';
 import 'package:sluggr/main.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,12 +23,47 @@ class _FakeReader implements CardPhotoReader {
   Future<String?> read(PhotoSource source) => onRead(source);
 }
 
+/// A live-style catalog: only [saved] cards can be identified, while
+/// searching, which needs sign-in, finds every sample card.
+class _EbayCatalog implements CardCatalog {
+  _EbayCatalog({this.saved = const {}});
+
+  static const _sample = MockCardCatalog();
+  final Set<String> saved;
+  final searches = <String>[];
+  var broken = false;
+
+  @override
+  bool get searchNeedsSignIn => true;
+
+  @override
+  Future<List<CatalogEntry>> search(String query) async {
+    searches.add(query);
+    if (broken) throw Exception('eBay is down');
+    return _sample.search(query);
+  }
+
+  @override
+  Future<List<CatalogEntry>> identify(String photoText) async => [
+    for (final entry in await _sample.identify(photoText))
+      if (saved.contains(entry.card.id)) entry,
+  ];
+
+  @override
+  Future<CatalogEntry?> find(String cardId) => _sample.find(cardId);
+}
+
 void main() {
-  Future<void> openScan(WidgetTester tester, _FakeReader reader) async {
+  Future<void> openScan(
+    WidgetTester tester,
+    _FakeReader reader, {
+    CardCatalog? catalog,
+    AuthService? auth,
+  }) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          ...fakeBackend(),
+          ...fakeBackend(catalog: catalog, auth: auth),
           cardPhotoReaderProvider.overrideWithValue(reader),
         ],
         child: const SluggrApp(),
@@ -87,6 +126,77 @@ void main() {
     await tap(tester, 'Take photo');
     expect(find.textContaining('couldn’t be read'), findsOneWidget);
     expect(find.text('Choose photo'), findsOneWidget);
+  });
+
+  testWidgets('searches eBay for a card nobody has searched for', (
+    tester,
+  ) async {
+    final catalog = _EbayCatalog();
+    await openScan(
+      tester,
+      _FakeReader((_) async => 'YANKEES\nDEREK JETER'),
+      catalog: catalog,
+      auth: FakeAuthService(signedIn: FakeAuthService.user),
+    );
+    await tap(tester, 'Take photo');
+    expect(catalog.searches, ['derek jeter']);
+    expect(find.text('Which card is it?'), findsOneWidget);
+    expect(find.text('1993 SP #279'), findsOneWidget);
+    expect(find.textContaining('Search eBay'), findsNothing);
+  });
+
+  testWidgets('searches eBay when none of the saved cards is right', (
+    tester,
+  ) async {
+    final catalog = _EbayCatalog(saved: {SampleCards.trout2011});
+    await openScan(
+      tester,
+      _FakeReader((_) async => 'MIKE TROUT'),
+      catalog: catalog,
+      auth: FakeAuthService(signedIn: FakeAuthService.user),
+    );
+    await tap(tester, 'Take photo');
+    expect(find.text('2011 Topps Update #US175'), findsOneWidget);
+    expect(catalog.searches, isEmpty);
+
+    // Shows only cards that weren't already ruled out.
+    await tap(tester, 'None of these? Search eBay');
+    expect(find.text('2011 Topps Update #US175 Gold'), findsOneWidget);
+    expect(find.text('2011 Topps Update #US175'), findsNothing);
+  });
+
+  testWidgets('says what it searched for, and retries after a failure', (
+    tester,
+  ) async {
+    final catalog = _EbayCatalog()..broken = true;
+    await openScan(
+      tester,
+      _FakeReader((_) async => 'MIKE PIAZZA'),
+      catalog: catalog,
+      auth: FakeAuthService(signedIn: FakeAuthService.user),
+    );
+    await tap(tester, 'Take photo');
+    expect(find.textContaining('eBay search isn’t working'), findsOneWidget);
+
+    catalog.broken = false;
+    await tap(tester, 'Search eBay');
+    expect(
+      find.textContaining('Searched eBay for “mike piazza”.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('offers sign-in before searching eBay', (tester) async {
+    final catalog = _EbayCatalog();
+    await openScan(
+      tester,
+      _FakeReader((_) async => 'DEREK JETER'),
+      catalog: catalog,
+    );
+    await tap(tester, 'Take photo');
+    expect(catalog.searches, isEmpty);
+    await tap(tester, 'Sign in to search eBay');
+    expect(find.text('New here? Create an account'), findsOneWidget);
   });
 
   testWidgets('no scan button where scanning is unsupported', (tester) async {

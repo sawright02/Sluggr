@@ -40,6 +40,6 @@ Deploy them with the Supabase CLI (`brew install supabase/tap/supabase`, then `s
 
 Test their logic with `node --test supabase/functions/`.
 
-Anyone may read the catalog, but only these functions add to it. Scanning a photo matches against cards already in the catalog, so a card nobody has searched for can't be identified yet. The app's tests use the sample cards in `lib/data/mock_card_catalog.dart`.
+Anyone may read the catalog, but only these functions add to it. Scanning a photo matches against cards already in the catalog. If none fit, or the user says none is right, the app picks out the player, year, brand and card number from the photo's text and tries up to two searches with them (signed-in users only). Only those words are sent, never the photo. The app's tests use the sample cards in `lib/data/mock_card_catalog.dart`.
 
 Prices in the app are these typical asking prices, not sales, since there is no free source of sold prices. Cards in a collection get a price saved every day they have matching listings; other cards only on days someone opens them.

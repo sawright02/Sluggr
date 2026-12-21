@@ -70,6 +70,8 @@ void main() {
     await tester.pumpAndSettle();
 
     await search(tester, 'griffey');
+    expect(find.text('1 card for “griffey”'), findsOneWidget);
+    expect(find.text(r'$50.00'), findsOneWidget); // Raw, though others exist.
     await tester.tap(find.text('Ken Griffey Jr.'));
     await tester.pumpAndSettle();
     // The typical price, and the newest row in the history.
@@ -99,6 +101,7 @@ void main() {
       ProviderScope(overrides: fakeBackend(), child: const SluggrApp()),
     );
     await search(tester, 'mantle');
+    expect(find.text('No price yet'), findsOneWidget);
     await tester.tap(find.text('Mickey Mantle'));
     await tester.pumpAndSettle();
     expect(find.text('No prices for this card yet.'), findsOneWidget);

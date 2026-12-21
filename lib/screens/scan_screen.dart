@@ -8,8 +8,11 @@ import '../data/card_photo_reader.dart';
 import '../data/photo_query.dart';
 import '../data/providers.dart';
 import '../router.dart';
+import '../theme.dart';
+import 'app_scaffold.dart';
 import 'card_tile.dart';
 import 'page_body.dart';
+import 'tile_grid.dart';
 
 class ScanScreen extends ConsumerStatefulWidget {
   const ScanScreen({super.key});
@@ -120,8 +123,8 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
   }
 
   static const _noMatch =
-      'No matching card found. Try the other side of the card, or go back '
-      'and search by name.';
+      'No matching card found. Try the other side of the card, or search by '
+      'name.';
 
   static const _failed = 'That photo couldn’t be read. Try another one.';
 
@@ -129,13 +132,15 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
   Widget build(BuildContext context) {
     final supported = ref.watch(cardPhotoReaderProvider).isSupported;
     ref.watch(currentUserProvider); // Signing in changes the eBay button.
-    return Scaffold(
-      appBar: AppBar(title: const Text('Scan card')),
+    final text = Theme.of(context).textTheme;
+    return AppScaffold(
+      tab: AppTab.scan,
+      appBar: const PageTitleBar('Scan a card'),
       body: PageBody(
         child: !supported
             ? const PageMessage(
-                'Scanning works in the iOS and Android apps. Go back to '
-                'search by name.',
+                'Scanning works in the iOS and Android apps. Here, search by '
+                'name instead.',
               )
             : _busy
             ? Center(
@@ -150,66 +155,106 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
                   ],
                 ),
               )
-            : ListView(
-                padding: const EdgeInsets.symmetric(vertical: 16),
+            : Column(
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Text(
-                      _message,
-                      style: Theme.of(context).textTheme.titleMedium,
+                  Expanded(
+                    child: TileGrid(
+                      header: Padding(
+                        padding: const EdgeInsets.only(bottom: 16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (_matches.isEmpty) const _CardOutline(),
+                            Text(
+                              _message,
+                              style: _matches.isEmpty
+                                  ? text.bodyLarge
+                                  : text.titleMedium,
+                            ),
+                          ],
+                        ),
+                      ),
+                      itemCount: _matches.length,
+                      itemBuilder: (context, index, width) => CardTile(
+                        entry: _matches[index],
+                        width: width,
+                        // Pushed, so going back returns to these matches.
+                        onTap: () =>
+                            context.push(cardPath(_matches[index].card.id)),
+                      ),
+                      footer: _unsearched == null
+                          ? null
+                          : _mustSignIn
+                          ? OutlinedButton(
+                              onPressed: () =>
+                                  context.push(signInPath(from: '/scan')),
+                              child: const Text('Sign in to search eBay'),
+                            )
+                          : OutlinedButton.icon(
+                              onPressed: _searchEbay,
+                              icon: const Icon(Icons.search),
+                              label: Text(
+                                _matches.isEmpty
+                                    ? 'Search eBay'
+                                    : 'None of these? Search eBay',
+                              ),
+                            ),
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  for (final entry in _matches)
-                    CardTile(
-                      entry: entry,
-                      // Pushed, so going back returns to these matches.
-                      onTap: () => context.push(cardPath(entry.card.id)),
-                    ),
-                  if (_unsearched != null)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: _mustSignIn
-                            ? OutlinedButton(
-                                onPressed: () =>
-                                    context.push(signInPath(from: '/scan')),
-                                child: const Text('Sign in to search eBay'),
-                              )
-                            : OutlinedButton.icon(
-                                onPressed: _searchEbay,
-                                icon: const Icon(Icons.search),
-                                label: Text(
-                                  _matches.isEmpty
-                                      ? 'Search eBay'
-                                      : 'None of these? Search eBay',
-                                ),
-                              ),
-                      ),
-                    ),
                   Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                    child: Row(
+                      spacing: 10,
                       children: [
-                        FilledButton.icon(
-                          onPressed: () => _scan(PhotoSource.camera),
-                          icon: const Icon(Icons.photo_camera),
-                          label: const Text('Take photo'),
+                        Expanded(
+                          child: FilledButton(
+                            onPressed: () => _scan(PhotoSource.camera),
+                            child: const Text('Take photo'),
+                          ),
                         ),
-                        OutlinedButton.icon(
-                          onPressed: () => _scan(PhotoSource.library),
-                          icon: const Icon(Icons.photo_library),
-                          label: const Text('Choose photo'),
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () => _scan(PhotoSource.library),
+                            child: const Text('Choose photo'),
+                          ),
                         ),
                       ],
                     ),
                   ),
                 ],
               ),
+      ),
+    );
+  }
+}
+
+/// Where a card's photo will go.
+class _CardOutline extends StatelessWidget {
+  const _CardOutline();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 20),
+      padding: const EdgeInsets.symmetric(vertical: 24),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: cardTint(context, 'scan'),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Container(
+        width: 120,
+        height: 168,
+        decoration: BoxDecoration(
+          color: colors.surface,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Icon(
+          Icons.photo_camera_outlined,
+          size: 40,
+          color: colors.primary,
+        ),
       ),
     );
   }

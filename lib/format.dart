@@ -6,3 +6,5 @@ final _date = DateFormat.yMMMd('en_US');
 String formatCents(int cents) => _usd.format(cents / 100);
 
 String formatDate(DateTime date) => _date.format(date);
+
+String cardCountLabel(int count) => count == 1 ? '1 card' : '$count cards';

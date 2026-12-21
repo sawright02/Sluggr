@@ -55,10 +55,11 @@ class _NewPasswordScreenState extends ConsumerState<NewPasswordScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('New password')),
       body: PageBody(
+        maxWidth: 480,
         child: Form(
           key: _form,
           child: ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(20),
             children: [
               Text(
                 email == null || email.isEmpty
@@ -73,7 +74,6 @@ class _NewPasswordScreenState extends ConsumerState<NewPasswordScreen> {
                 decoration: const InputDecoration(
                   labelText: 'New password',
                   helperText: 'At least 8 characters.',
-                  border: OutlineInputBorder(),
                 ),
                 validator: (value) => (value ?? '').length < 8
                     ? 'Use at least 8 characters.'
@@ -86,7 +86,6 @@ class _NewPasswordScreenState extends ConsumerState<NewPasswordScreen> {
                 autofillHints: const [AutofillHints.newPassword],
                 decoration: const InputDecoration(
                   labelText: 'Confirm new password',
-                  border: OutlineInputBorder(),
                 ),
                 validator: (value) => value == _password.text
                     ? null

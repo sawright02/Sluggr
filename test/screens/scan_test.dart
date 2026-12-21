@@ -8,6 +8,7 @@ import 'package:sluggr/main.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../fakes.dart';
 
@@ -70,7 +71,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Scan card'));
+    await tester.tap(find.text('Scan'));
     await tester.pumpAndSettle();
   }
 
@@ -92,7 +93,7 @@ void main() {
     await tap(tester, 'Take photo');
     expect(find.text('Which card is it?'), findsOneWidget);
     await tap(tester, '2011 Topps Update #US175 Gold');
-    expect(find.text('Card prices'), findsOneWidget);
+    expect(find.text('Typical asking price'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.text('2011 Topps Update #US175 Gold'), findsOneWidget);
@@ -160,6 +161,12 @@ void main() {
     expect(catalog.searches, isEmpty);
 
     // Shows only cards that weren't already ruled out.
+    await tester.dragUntilVisible(
+      find.text('None of these? Search eBay'),
+      find.byType(ListView),
+      const Offset(0, -100),
+    );
+    await tester.pumpAndSettle();
     await tap(tester, 'None of these? Search eBay');
     expect(find.text('2011 Topps Update #US175 Gold'), findsOneWidget);
     expect(find.text('2011 Topps Update #US175'), findsNothing);
@@ -212,6 +219,6 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Scan card'), findsNothing);
+    expect(find.text('Scan'), findsNothing);
   });
 }

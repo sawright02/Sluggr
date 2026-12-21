@@ -118,10 +118,11 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(_creating ? 'Create account' : 'Sign in')),
       body: PageBody(
+        maxWidth: 480,
         child: Form(
           key: _form,
           child: ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(20),
             children: [
               const Text('Sign in to save cards to your collections.'),
               const SizedBox(height: 16),
@@ -130,10 +131,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                 keyboardType: TextInputType.emailAddress,
                 autocorrect: false,
                 autofillHints: const [AutofillHints.email],
-                decoration: const InputDecoration(
-                  labelText: 'Email',
-                  border: OutlineInputBorder(),
-                ),
+                decoration: const InputDecoration(labelText: 'Email'),
                 validator: (value) => (value ?? '').trim().contains('@')
                     ? null
                     : 'Enter your email address.',
@@ -150,7 +148,6 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                 decoration: InputDecoration(
                   labelText: 'Password',
                   helperText: _creating ? 'At least 8 characters.' : null,
-                  border: const OutlineInputBorder(),
                 ),
                 validator: (value) {
                   if ((value ?? '').isEmpty) return 'Enter your password.';

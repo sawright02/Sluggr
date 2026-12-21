@@ -81,8 +81,13 @@ final cardPricesProvider = FutureProvider.autoDispose
 
       // Listings first, since fetching them saves today's asking prices.
       final (listed, status) = await listings();
+      final asking = await source.askingPrices(cardId);
+      // A list this card was opened from may be showing an older price.
+      if (status == ListingsStatus.loaded && ref.mounted) {
+        ref.invalidate(savedPriceProvider(cardId));
+      }
       return CardPrices(
-        asking: await source.askingPrices(cardId),
+        asking: asking,
         listings: listed,
         listingsStatus: status,
       );
@@ -146,6 +151,18 @@ final cardValueProvider = FutureProvider.autoDispose
       final (cardId, grade) = key;
       final prices = await ref.watch(_currentAskingProvider(cardId).future);
       return prices.where((p) => p.grade == grade).firstOrNull;
+    });
+
+/// The price to list a card with before it is opened: the last one saved, for a
+/// raw copy if there is one, or else the grade with the most listings. Null if
+/// none is saved. Never calls eBay.
+final savedPriceProvider = FutureProvider.autoDispose
+    .family<AskingPrice?, String>((ref, cardId) async {
+      final saved = await ref.watch(pricingProvider).askingPrices(cardId);
+      final latest = saved.where((p) => p.date == saved.first.date).toList()
+        ..sort((a, b) => b.listings.compareTo(a.listings));
+      return latest.where((p) => p.grade.isRaw).firstOrNull ??
+          latest.firstOrNull;
     });
 
 class ValuedItem {

@@ -3,9 +3,12 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/providers.dart';
+import '../format.dart';
 import '../router.dart';
+import 'app_scaffold.dart';
 import 'card_tile.dart';
 import 'page_body.dart';
+import 'tile_grid.dart';
 
 class SearchScreen extends ConsumerStatefulWidget {
   const SearchScreen({super.key});
@@ -35,36 +38,28 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Sluggr'),
-        actions: [
-          IconButton(
-            tooltip: 'My collections',
-            icon: const Icon(Icons.collections_bookmark_outlined),
-            onPressed: () => context.go('/collections'),
-          ),
-        ],
-      ),
-      floatingActionButton: ref.watch(cardPhotoReaderProvider).isSupported
-          ? FloatingActionButton.extended(
-              onPressed: () => context.go('/scan'),
-              icon: const Icon(Icons.photo_camera),
-              label: const Text('Scan card'),
-            )
-          : null,
+    return AppScaffold(
+      tab: AppTab.search,
       body: PageBody(
+        maxWidth: 1080,
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+              child: Text(
+                'Find a card',
+                style: Theme.of(context).textTheme.headlineLarge,
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
               child: TextField(
                 controller: _text,
                 focusNode: _focus,
                 autocorrect: false,
                 textInputAction: TextInputAction.search,
                 decoration: InputDecoration(
-                  labelText: 'Search cards',
                   hintText: 'Player, year, set or number',
                   prefixIcon: const Icon(Icons.search),
                   suffixIcon: _text.text.isEmpty
@@ -74,7 +69,6 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                           icon: const Icon(Icons.clear),
                           onPressed: _clear,
                         ),
-                  border: const OutlineInputBorder(),
                 ),
                 // Searches can call eBay, so wait for the whole query.
                 onSubmitted: (value) {
@@ -127,17 +121,20 @@ class _Results extends ConsumerWidget {
         'No cards match “$query”. Try adding a year or set, as in '
         '“trout 2011 topps update”.',
       ),
-      AsyncValue(value: final entries?) => ListView.builder(
-        // Keeps the last result clear of the scan button.
-        padding: const EdgeInsets.only(bottom: 88),
+      AsyncValue(value: final entries?) => TileGrid(
+        header: Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: Text(
+            '${cardCountLabel(entries.length)} for “$query”',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ),
         itemCount: entries.length,
-        itemBuilder: (context, index) {
-          final entry = entries[index];
-          return CardTile(
-            entry: entry,
-            onTap: () => context.go(cardPath(entry.card.id)),
-          );
-        },
+        itemBuilder: (context, index, width) => CardTile(
+          entry: entries[index],
+          width: width,
+          onTap: () => context.go(cardPath(entries[index].card.id)),
+        ),
       ),
       AsyncValue(hasError: true) => const PageMessage(
         'Search isn’t working right now. Try again shortly.',

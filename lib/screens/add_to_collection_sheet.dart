@@ -159,10 +159,7 @@ class _AddToCollectionSheetState extends ConsumerState<_AddToCollectionSheet> {
           if (all.isNotEmpty) ...[
             DropdownButtonFormField<String>(
               initialValue: collectionId,
-              decoration: const InputDecoration(
-                labelText: 'Collection',
-                border: OutlineInputBorder(),
-              ),
+              decoration: const InputDecoration(labelText: 'Collection'),
               items: [
                 for (final contents in all)
                   DropdownMenuItem(
@@ -187,7 +184,6 @@ class _AddToCollectionSheetState extends ConsumerState<_AddToCollectionSheet> {
               textCapitalization: TextCapitalization.sentences,
               decoration: const InputDecoration(
                 labelText: 'New collection name',
-                border: OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 16),
@@ -197,10 +193,7 @@ class _AddToCollectionSheetState extends ConsumerState<_AddToCollectionSheet> {
               Expanded(
                 child: DropdownButtonFormField<Grader?>(
                   initialValue: _grader,
-                  decoration: const InputDecoration(
-                    labelText: 'Grade',
-                    border: OutlineInputBorder(),
-                  ),
+                  decoration: const InputDecoration(labelText: 'Grade'),
                   items: [
                     const DropdownMenuItem(value: null, child: Text('Raw')),
                     for (final grader in Grader.values)
@@ -226,10 +219,7 @@ class _AddToCollectionSheetState extends ConsumerState<_AddToCollectionSheet> {
                   child: DropdownButtonFormField<double>(
                     key: ValueKey(grader),
                     initialValue: _score,
-                    decoration: const InputDecoration(
-                      labelText: 'Score',
-                      border: OutlineInputBorder(),
-                    ),
+                    decoration: const InputDecoration(labelText: 'Score'),
                     items: [
                       for (final score in scoresFor(grader))
                         DropdownMenuItem(

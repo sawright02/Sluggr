@@ -79,7 +79,7 @@ void main() {
     expect(find.text('My collection'), findsOneWidget);
     // Two raw copies at the typical asking price of $50.00 each.
     expect(find.text(r'$100.00'), findsNWidgets(2));
-    expect(find.text(r'Quantity 2 × $50.00'), findsOneWidget);
+    expect(find.text('×2'), findsOneWidget);
   });
 
   testWidgets('adds to an existing collection at the chosen grade', (
@@ -130,20 +130,17 @@ void main() {
     expect(find.text('1 card with no price, not counted.'), findsOneWidget);
     expect(find.text('No price'), findsOneWidget);
 
-    await tester.tap(
-      find.descendant(
-        of: find.ancestor(
-          of: find.text('Ken Griffey Jr.'),
-          matching: find.byType(Card),
-        ),
-        matching: find.byTooltip('Add one'),
-      ),
-    );
+    await tapText(tester, 'Ken Griffey Jr.');
+    expect(find.text(r'$50.00 each'), findsOneWidget);
+    await tester.tap(find.byTooltip('Add one'));
     await tester.pumpAndSettle();
     expect(find.text(r'$1,050.00'), findsOneWidget);
+    await tester.tapAt(const Offset(10, 10)); // Closes the sheet.
+    await tester.pumpAndSettle();
+    expect(find.text('×3'), findsOneWidget);
 
-    // Sorted by name, so Derek Jeter's single copy comes first.
-    await tester.tap(find.byTooltip('Remove card').first);
+    await tapText(tester, 'Derek Jeter');
+    await tester.tap(find.byTooltip('Remove card'));
     await tester.pumpAndSettle();
     expect(find.text(r'$150.00'), findsNWidgets(2));
     expect(find.text('Derek Jeter'), findsNothing);
@@ -170,17 +167,13 @@ void main() {
       find.text('2 cards with a rough price, from only 1 or 2 listings.'),
       findsOneWidget,
     );
-    expect(
-      find.descendant(
-        of: find.ancestor(
-          of: find.text('Ken Griffey Jr.'),
-          matching: find.byType(Card),
-        ),
-        matching: find.text('Rough price: from only 1 eBay listing'),
-      ),
-      findsOneWidget,
-    );
-    expect(find.textContaining('Rough price'), findsOneWidget);
+    expect(find.text('BGS 9.5 · rough price'), findsOneWidget);
+    expect(find.textContaining('· rough price'), findsOneWidget);
+
+    await tapText(tester, 'Ken Griffey Jr.');
+    expect(find.text('Rough price: from only 1 eBay listing'), findsOne);
+    await tapText(tester, 'See prices');
+    expect(find.text('Typical asking price'), findsOneWidget);
   });
 
   testWidgets('deletes a collection after confirming', (tester) async {
@@ -188,13 +181,15 @@ void main() {
     final binder = await repository.createCollection('Binder');
     await start(tester, path: '/collections/${binder.id}');
 
-    await tester.tap(find.byTooltip('Delete collection'));
+    await tester.tap(find.byTooltip('Collection options'));
     await tester.pumpAndSettle();
+    await tapText(tester, 'Delete collection');
     await tapText(tester, 'Cancel');
     expect(await repository.collections(), hasLength(1));
 
-    await tester.tap(find.byTooltip('Delete collection'));
+    await tester.tap(find.byTooltip('Collection options'));
     await tester.pumpAndSettle();
+    await tapText(tester, 'Delete collection');
     await tapText(tester, 'Delete');
     expect(await repository.collections(), isEmpty);
     expect(find.textContaining('No collections yet'), findsOneWidget);
@@ -216,7 +211,7 @@ void main() {
     tester,
   ) async {
     await start(tester);
-    await tester.tap(find.byTooltip('My collections'));
+    await tester.tap(find.text('Collections'));
     await tester.pumpAndSettle();
     expect(find.text('Sign in to save cards to your collections.'), findsOne);
 

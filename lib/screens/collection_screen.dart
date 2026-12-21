@@ -4,10 +4,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/providers.dart';
 import '../format.dart';
+import 'app_scaffold.dart';
 import 'card_image.dart';
 import 'card_tile.dart';
 import 'collections_screen.dart';
 import 'page_body.dart';
+import 'tile_grid.dart';
 
 class CollectionScreen extends ConsumerWidget {
   const CollectionScreen({required this.collectionId, super.key});
@@ -56,19 +58,26 @@ class CollectionScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final value = ref.watch(collectionValueProvider(collectionId));
-    return Scaffold(
+    return AppScaffold(
+      tab: AppTab.collections,
       appBar: AppBar(
         title: Text(value.value?.collection.name ?? 'Collection'),
         actions: [
           if (value.value case final loaded?)
-            IconButton(
-              tooltip: 'Delete collection',
-              icon: const Icon(Icons.delete_outline),
-              onPressed: () => _delete(context, ref, loaded),
+            PopupMenuButton<void>(
+              tooltip: 'Collection options',
+              icon: const Icon(Icons.more_horiz),
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  onTap: () => _delete(context, ref, loaded),
+                  child: const Text('Delete collection'),
+                ),
+              ],
             ),
         ],
       ),
       body: PageBody(
+        maxWidth: 1080,
         child: switch (value) {
           AsyncData(value: null) => const PageMessage(
             'This collection doesn’t exist.',
@@ -84,78 +93,75 @@ class CollectionScreen extends ConsumerWidget {
   }
 }
 
-class _Items extends ConsumerWidget {
+/// The collection's value above its cards, laid out like a binder page.
+class _Items extends StatelessWidget {
   const _Items({required this.value});
 
   final CollectionValue value;
 
-  Future<void> _change(
-    BuildContext context,
-    WidgetRef ref,
-    Future<void> Function() change,
-  ) async {
-    try {
-      await change();
-    } catch (_) {
-      if (context.mounted) showFailure(context, 'Couldn’t save that.');
-    }
-    ref.invalidate(collectionsProvider);
-  }
-
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final repository = ref.read(collectionRepositoryProvider);
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Text('Estimated value', style: text.labelLarge),
-        Text(formatCents(value.totalCents), style: text.displaySmall),
-        Text(cardCountLabel(value.cardCount)),
-        if (value.unpricedCount > 0)
-          Text(
-            '${cardCountLabel(value.unpricedCount)} with no price, '
-            'not counted.',
-          ),
-        if (value.roughCount > 0)
-          Text(
-            '${cardCountLabel(value.roughCount)} with a rough price, '
-            'from only 1 or 2 listings.',
-          ),
-        const SizedBox(height: 8),
-        Text(
-          'Each card is valued at its typical eBay asking price for its grade. '
-          'Cards usually sell for less.',
-          style: text.bodySmall,
-        ),
-        const SizedBox(height: 16),
-        if (value.items.isEmpty)
-          const PageMessage(
-            'Nothing here yet. Open a card and tap Add to collection.',
-          ),
-        for (final valued in value.items)
-          _ItemTile(
-            valued: valued,
-            onAdd: () => _change(
-              context,
-              ref,
-              () => repository.setQuantity(
-                valued.item.id,
-                valued.item.quantity + 1,
+    final items = value.items;
+    return TileGrid(
+      minColumns: 3,
+      tileWidth: 130,
+      header: Padding(
+        padding: const EdgeInsets.only(top: 4, bottom: 28),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                formatCents(value.totalCents),
+                style: text.displayMedium,
               ),
             ),
-            onRemove: () => _change(
-              context,
-              ref,
-              () => valued.item.quantity > 1
-                  ? repository.setQuantity(
-                      valued.item.id,
-                      valued.item.quantity - 1,
-                    )
-                  : repository.removeItem(valued.item.id),
+            const SizedBox(height: 6),
+            Text(
+              '${cardCountLabel(value.cardCount)}, at typical eBay asking '
+              'prices. Cards usually sell for less.',
+              style: text.bodySmall,
             ),
-          ),
-      ],
+            if (value.unpricedCount > 0)
+              Text(
+                '${cardCountLabel(value.unpricedCount)} with no price, '
+                'not counted.',
+                style: text.bodySmall,
+              ),
+            if (value.roughCount > 0)
+              Text(
+                '${cardCountLabel(value.roughCount)} with a rough price, '
+                'from only 1 or 2 listings.',
+                style: text.bodySmall,
+              ),
+            if (items.isEmpty) ...[
+              const SizedBox(height: 28),
+              const Text(
+                'Nothing here yet. Search for a card, open it, and add it.',
+              ),
+            ],
+          ],
+        ),
+      ),
+      itemCount: items.length + 1,
+      itemBuilder: (context, index, width) => index == items.length
+          ? _AddTile(width: width)
+          : _ItemTile(
+              valued: items[index],
+              width: width,
+              onTap: () => showModalBottomSheet<void>(
+                context: context,
+                isScrollControlled: true,
+                showDragHandle: true,
+                builder: (_) => _ItemSheet(
+                  collectionId: value.collection.id,
+                  itemId: items[index].item.id,
+                  openCard: (cardId) => context.push(cardPath(cardId)),
+                ),
+              ),
+            ),
     );
   }
 }
@@ -163,80 +169,254 @@ class _Items extends ConsumerWidget {
 class _ItemTile extends StatelessWidget {
   const _ItemTile({
     required this.valued,
-    required this.onAdd,
-    required this.onRemove,
+    required this.width,
+    required this.onTap,
   });
 
   final ValuedItem valued;
-  final VoidCallback onAdd;
-  final VoidCallback onRemove;
+  final double width;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final entry = valued.entry;
+    final ThemeData(textTheme: text, colorScheme: colors) = Theme.of(context);
     final item = valued.item;
     final total = valued.totalCents;
-    return Card.outlined(
-      margin: const EdgeInsets.symmetric(vertical: 4),
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ListTile(
-            leading: CardImage(url: entry?.card.imageUrl, width: 40),
-            title: Text(entry?.card.player ?? 'Unknown card'),
-            subtitle: Text([?entry?.description, item.grade.label].join(' · ')),
-            trailing: Text(
-              total == null ? 'No price' : formatCents(total),
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            onTap: entry == null
-                ? null
-                : () => context.push(cardPath(entry.card.id)),
-          ),
-          if (valued.price case final price? when price.isRough)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                children: [
-                  const Icon(Icons.info_outline, size: 16),
-                  const SizedBox(width: 6),
-                  Expanded(
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              CardImage(
+                url: valued.entry?.card.imageUrl,
+                width: width,
+                shadow: true,
+              ),
+              if (item.quantity > 1)
+                Positioned(
+                  right: -4,
+                  top: -8,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colors.onSurface,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                     child: Text(
-                      'Rough price: from only ${price.listings} eBay '
-                      '${price.listings == 1 ? 'listing' : 'listings'}',
-                      style: Theme.of(context).textTheme.bodySmall,
+                      '×${item.quantity}',
+                      style: text.labelMedium?.copyWith(
+                        color: colors.surface,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
-                ],
-              ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            total == null ? 'No price' : formatCents(total),
+            style: text.titleMedium,
+          ),
+          Text(
+            valued.entry?.card.player ?? 'Unknown card',
+            style: text.bodySmall?.copyWith(
+              color: colors.onSurface,
+              fontWeight: FontWeight.w600,
             ),
-          Padding(
-            padding: const EdgeInsets.only(left: 16, right: 4, bottom: 4),
-            child: Row(
+          ),
+          Text(
+            valued.price?.isRough ?? false
+                ? '${item.grade.label} · rough price'
+                : item.grade.label,
+            style: text.bodySmall,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// An empty binder pocket, leading to search.
+class _AddTile extends StatelessWidget {
+  const _AddTile({required this.width});
+
+  final double width;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Material(
+      color: colors.surfaceContainerHighest,
+      borderRadius: BorderRadius.circular(8),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => context.go('/'),
+        child: SizedBox(
+          width: width,
+          height: width * 7 / 5,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.add, color: colors.onSurfaceVariant),
+              const SizedBox(height: 4),
+              Text(
+                'Add a card',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One card in the collection: its value, how many there are, and a link to
+/// its prices.
+class _ItemSheet extends ConsumerWidget {
+  const _ItemSheet({
+    required this.collectionId,
+    required this.itemId,
+    required this.openCard,
+  });
+
+  final String collectionId;
+  final String itemId;
+  final void Function(String cardId) openCard;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final valued = ref
+        .watch(collectionValueProvider(collectionId))
+        .value
+        ?.items
+        .where((v) => v.item.id == itemId)
+        .firstOrNull;
+    if (valued == null) return const SizedBox(height: 200);
+
+    final ThemeData(textTheme: text, colorScheme: colors) = Theme.of(context);
+    final repository = ref.read(collectionRepositoryProvider);
+    final ValuedItem(:item, :entry, :price) = valued;
+
+    Future<void> change(Future<void> Function() save) async {
+      try {
+        await save();
+      } catch (_) {
+        if (context.mounted) {
+          Navigator.pop(context);
+          showFailure(context, 'Couldn’t save that.');
+        }
+        return;
+      }
+      if (context.mounted) ref.invalidate(collectionsProvider);
+    }
+
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                CardImage(url: entry?.card.imageUrl, width: 84, shadow: true),
+                const SizedBox(width: 16),
                 Expanded(
-                  child: Text(
-                    valued.unitCents == null
-                        ? 'Quantity ${item.quantity}'
-                        : 'Quantity ${item.quantity} × '
-                              '${formatCents(valued.unitCents!)}',
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        entry?.card.player ?? 'Unknown card',
+                        style: text.titleLarge,
+                      ),
+                      Text(
+                        [?entry?.description, item.grade.label].join(' · '),
+                        style: text.bodySmall,
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        valued.unitCents == null
+                            ? 'No price for this grade yet'
+                            : '${formatCents(valued.unitCents!)} each',
+                        style: text.titleMedium,
+                      ),
+                      if (price != null && price.isRough)
+                        Text(
+                          'Rough price: from only ${price.listings} eBay '
+                          '${price.listings == 1 ? 'listing' : 'listings'}',
+                          style: text.bodySmall,
+                        ),
+                    ],
                   ),
                 ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(child: Text('Quantity', style: text.titleMedium)),
                 IconButton(
                   tooltip: item.quantity > 1 ? 'Remove one' : 'Remove card',
                   icon: Icon(
                     item.quantity > 1 ? Icons.remove : Icons.delete_outline,
                   ),
-                  onPressed: onRemove,
+                  onPressed: () {
+                    if (item.quantity > 1) {
+                      change(
+                        () =>
+                            repository.setQuantity(item.id, item.quantity - 1),
+                      );
+                    } else {
+                      change(() async {
+                        await repository.removeItem(item.id);
+                        if (context.mounted) {
+                          ref.invalidate(collectionsProvider);
+                          Navigator.pop(context);
+                        }
+                      });
+                    }
+                  },
+                ),
+                SizedBox(
+                  width: 32,
+                  child: Text(
+                    '${item.quantity}',
+                    textAlign: TextAlign.center,
+                    style: text.titleMedium,
+                  ),
                 ),
                 IconButton(
                   tooltip: 'Add one',
                   icon: const Icon(Icons.add),
-                  onPressed: onAdd,
+                  onPressed: () => change(
+                    () => repository.setQuantity(item.id, item.quantity + 1),
+                  ),
                 ),
               ],
             ),
-          ),
-        ],
+            if (entry != null) ...[
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: () {
+                  Navigator.pop(context);
+                  openCard(entry.card.id);
+                },
+                child: const Text('See prices'),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }

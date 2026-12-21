@@ -76,7 +76,8 @@ final routerProvider = Provider<GoRouter>((ref) {
         routes: [
           GoRoute(
             path: 'scan',
-            builder: (context, state) => const ScanScreen(),
+            pageBuilder: (context, state) =>
+                const NoTransitionPage(child: ScanScreen()),
           ),
           GoRoute(
             path: 'cards/:id',
@@ -96,7 +97,8 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: 'collections',
-            builder: (context, state) => const CollectionsScreen(),
+            pageBuilder: (context, state) =>
+                const NoTransitionPage(child: CollectionsScreen()),
             routes: [
               GoRoute(
                 path: ':id',

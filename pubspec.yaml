@@ -25,3 +25,10 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/fonts/figtree/OFL.txt
+  fonts:
+    # One file holding every weight from 300 to 900.
+    - family: Figtree
+      fonts:
+        - asset: assets/fonts/figtree/Figtree.ttf

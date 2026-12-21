@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import '../data/providers.dart';
 import '../format.dart';
 import '../router.dart';
+import 'app_scaffold.dart';
+import 'card_image.dart';
 import 'page_body.dart';
 
 class CollectionsScreen extends ConsumerWidget {
@@ -24,9 +26,10 @@ class CollectionsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(currentUserProvider);
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('My collections'),
+    return AppScaffold(
+      tab: AppTab.collections,
+      appBar: PageTitleBar(
+        'My collections',
         actions: [
           PopupMenuButton<void>(
             tooltip: 'Account',
@@ -87,26 +90,67 @@ class _CollectionTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final value = ref.watch(collectionValueProvider(id)).value;
-    return ListTile(
-      title: Text(name),
-      subtitle: value == null ? null : Text(cardCountLabel(value.cardCount)),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (value != null)
-            Text(
-              formatCents(value.totalCents),
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-          const Icon(Icons.chevron_right),
-        ],
-      ),
+    final text = Theme.of(context).textTheme;
+    final covers = [
+      for (final item in value?.items ?? const <ValuedItem>[])
+        ?item.entry?.card.imageUrl,
+    ].take(3).toList();
+    return InkWell(
       onTap: () => context.go(collectionPath(id)),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        child: Row(
+          children: [
+            _Covers(urls: covers),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(name, style: text.titleMedium),
+                  if (value != null)
+                    Text(
+                      cardCountLabel(value.cardCount),
+                      style: text.bodySmall,
+                    ),
+                ],
+              ),
+            ),
+            if (value != null) ...[
+              const SizedBox(width: 12),
+              Text(formatCents(value.totalCents), style: text.titleMedium),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }
 
-String cardCountLabel(int count) => count == 1 ? '1 card' : '$count cards';
+/// Up to three of a collection's cards, overlapping like a held hand.
+class _Covers extends StatelessWidget {
+  const _Covers({required this.urls});
+
+  final List<String> urls;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 84,
+      height: 68,
+      child: Stack(
+        children: [
+          if (urls.isEmpty) const CardImage(url: null, width: 48),
+          for (final (index, url) in urls.indexed.toList().reversed)
+            Positioned(
+              left: index * 18,
+              child: CardImage(url: url, width: 48, shadow: true),
+            ),
+        ],
+      ),
+    );
+  }
+}
 
 /// Asks for a new collection's name. Null if cancelled.
 Future<String?> askCollectionName(BuildContext context) {

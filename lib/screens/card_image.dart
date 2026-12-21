@@ -1,43 +1,111 @@
 import 'package:material_ui/material_ui.dart';
 
-/// A card's photo, from an eBay listing, or a placeholder if there is none or
-/// it won't load.
+const _shadow = [
+  BoxShadow(color: Color(0x38101420), blurRadius: 14, offset: Offset(0, 6)),
+];
+
+/// A card's photo, from an eBay listing, cropped to the shape of a card. A
+/// placeholder if there is none or it won't load.
 class CardImage extends StatelessWidget {
   const CardImage({
     required this.url,
     required this.width,
-    this.fit = BoxFit.cover,
+    this.shadow = false,
     super.key,
   });
 
   final String? url;
   final double width;
-  final BoxFit fit;
+  final bool shadow;
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final placeholder = Icon(
-      Icons.image_outlined,
-      size: width / 2,
-      color: colors.onSurfaceVariant,
-    );
+    final placeholder = _Placeholder(width: width);
     final pixels = width * MediaQuery.devicePixelRatioOf(context);
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(4),
-      child: Container(
-        width: width,
-        height: width * 7 / 5, // Cards are 2.5 by 3.5 inches.
-        color: colors.surfaceContainerHighest,
+    final radius = BorderRadius.circular(width < 80 ? 4 : 7);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        boxShadow: shadow ? _shadow : null,
+      ),
+      child: ClipRRect(
+        borderRadius: radius,
         child: switch (url) {
           final url? => Image.network(
             sizedImageUrl(url, pixels),
-            fit: fit,
+            width: width,
+            height: width * 7 / 5, // Cards are 2.5 by 3.5 inches.
+            fit: BoxFit.cover,
             semanticLabel: 'Card photo',
+            frameBuilder: (_, child, frame, _) =>
+                frame == null ? placeholder : child,
             errorBuilder: (_, _, _) => placeholder,
           ),
           null => placeholder,
         },
+      ),
+    );
+  }
+}
+
+/// A card's whole photo, uncropped, as large as fits [maxWidth] and
+/// [maxHeight].
+class CardPhoto extends StatelessWidget {
+  const CardPhoto({
+    required this.url,
+    required this.maxWidth,
+    required this.maxHeight,
+    super.key,
+  });
+
+  final String? url;
+  final double maxWidth;
+  final double maxHeight;
+
+  @override
+  Widget build(BuildContext context) {
+    final placeholder = _Placeholder(width: maxHeight * 5 / 7);
+    final pixels = maxHeight * 5 / 7 * MediaQuery.devicePixelRatioOf(context);
+    final radius = BorderRadius.circular(10);
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: maxWidth, maxHeight: maxHeight),
+      child: DecoratedBox(
+        decoration: BoxDecoration(borderRadius: radius, boxShadow: _shadow),
+        child: ClipRRect(
+          borderRadius: radius,
+          child: switch (url) {
+            final url? => Image.network(
+              sizedImageUrl(url, pixels),
+              fit: BoxFit.contain,
+              semanticLabel: 'Card photo',
+              frameBuilder: (_, child, frame, _) =>
+                  frame == null ? placeholder : child,
+              errorBuilder: (_, _, _) => placeholder,
+            ),
+            null => placeholder,
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _Placeholder extends StatelessWidget {
+  const _Placeholder({required this.width});
+
+  final double width;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      width: width,
+      height: width * 7 / 5,
+      color: colors.surfaceContainerHighest,
+      child: Icon(
+        Icons.image_outlined,
+        size: width / 3,
+        color: colors.onSurfaceVariant,
       ),
     );
   }

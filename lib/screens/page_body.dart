@@ -2,9 +2,10 @@ import 'package:material_ui/material_ui.dart';
 
 /// Keeps content at a readable width on wide web windows.
 class PageBody extends StatelessWidget {
-  const PageBody({required this.child, super.key});
+  const PageBody({required this.child, this.maxWidth = 720, super.key});
 
   final Widget child;
+  final double maxWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -12,7 +13,7 @@ class PageBody extends StatelessWidget {
       child: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 720),
+          constraints: BoxConstraints(maxWidth: maxWidth),
           child: child,
         ),
       ),

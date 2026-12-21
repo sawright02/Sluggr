@@ -7,7 +7,7 @@ Identifies a baseball card from a photo and shows its current prices. See [SPEC.
 
 Run with `flutter run`; test with `flutter test`.
 
-Accounts, collections and the card catalog are stored in Supabase; the project is set in `lib/config.dart`. To set up a new project, run each file in `supabase/migrations/` in order in its SQL editor, then deploy the Edge Functions below.
+Accounts, collections and the card catalog are stored in Supabase; the project is set in `lib/config.dart`. To set up a new project, run each file in `supabase/migrations/` in order in its SQL editor, after deploying the Edge Functions below. The `daily_prices` migration contains the project's address, so change it there too.
 
 Emailed links (account confirmation and password reset) need two settings under Authentication → URL Configuration. **Site URL** must be the app's address, and the same address must be listed under **Redirect URLs**, followed by `/**`. For the web app run locally with `flutter run -d web-server --web-port 8123`, both are `http://localhost:8123`. On iPhone and Android, these links can't open the app yet.
 
@@ -23,19 +23,23 @@ Then run `flutter run --release` from this folder.
 
 ## eBay
 
-Two Edge Functions in `supabase/functions/` call eBay's Browse API, sharing the code in `_shared/`. Both need a signed-in user, to protect eBay's daily call limit.
+Three Edge Functions in `supabase/functions/` call eBay's Browse API, sharing the code in `_shared/`. The first two need a signed-in user, to protect eBay's daily call limit.
 
 - **`card-search`** builds the card catalog. A query not searched in the last week is looked up on eBay. The function reads the item specifics of the top 20 listings (player, year, set, card number and parallel) and saves each card at least two listings agree on. A broad query, such as a player's name alone, is also searched within the three sets listed most. Cards already in the catalog that fit are added to the results. It remembers the query and the cards found on eBay in `catalog_searches`, so searching it again within a week doesn't call eBay; a query that finds nothing isn't remembered. Each new query costs 21 eBay calls, or up to 54 if broad, out of 5,000 a day.
 - **`ebay-listings`** returns a catalog card's current Buy It Now listings. It only keeps listings whose title names the card's year, set and number. It also saves the median price at each grade to `asking_prices`, one row a day.
+- **`daily-prices`** does the same for every card in a collection that has no price saved yet that day, up to 500 cards, at one eBay call each. The database calls it at 10:17 UTC, on the schedule set in the `daily_prices` migration, with a password that the migration generates and keeps in the database's vault.
 
-Both need two secrets, set under Edge Functions → Secrets in the Supabase dashboard: `EBAY_CLIENT_ID` and `EBAY_CLIENT_SECRET`, from a Production keyset at developer.ebay.com.
+They need two secrets, set under Edge Functions → Secrets in the Supabase dashboard: `EBAY_CLIENT_ID` and `EBAY_CLIENT_SECRET`, from a Production keyset at developer.ebay.com.
 
 Deploy them with the Supabase CLI (`brew install supabase/tap/supabase`, then `supabase login`):
 
     supabase functions deploy card-search ebay-listings --project-ref pjfhlewmqoceozzqnobl --use-api
+    supabase functions deploy daily-prices --project-ref pjfhlewmqoceozzqnobl --use-api --no-verify-jwt
+
+`daily-prices` is deployed separately because its caller isn't a signed-in user; it checks the password instead.
 
 Test their logic with `node --test supabase/functions/`.
 
 Anyone may read the catalog, but only these functions add to it. Scanning a photo matches against cards already in the catalog, so a card nobody has searched for can't be identified yet. The app's tests use the sample cards in `lib/data/mock_card_catalog.dart`.
 
-Prices in the app are these typical asking prices, not sales, since there is no free source of sold prices. A day is saved only if someone opens the card, or a collection holding it, that day.
+Prices in the app are these typical asking prices, not sales, since there is no free source of sold prices. Cards in a collection get a price saved every day they have matching listings; other cards only on days someone opens them.

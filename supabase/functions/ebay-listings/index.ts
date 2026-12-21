@@ -11,15 +11,9 @@
 
 import { withSupabase } from 'npm:@supabase/server@1';
 
-import { EbayError, EbayNotSetUp, searchItems } from '../_shared/ebay.ts';
-import {
-  type Card,
-  type ItemSummary,
-  type Listing,
-  askingPrices,
-  searchQuery,
-  toListings,
-} from './listings.ts';
+import { lookUpCard } from '../_shared/card_prices.ts';
+import { EbayError, EbayNotSetUp } from '../_shared/ebay.ts';
+import type { Card, Listing } from './listings.ts';
 
 const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -65,23 +59,7 @@ export default {
     };
 
     try {
-      const body = await searchItems(searchQuery(card), {
-        filter: 'buyingOptions:{FIXED_PRICE}',
-        limit: '100',
-      });
-      const items = (body.itemSummaries as ItemSummary[] | undefined) ?? [];
-      const listings = toListings(items, card);
-      const prices = askingPrices(listings);
-      if (prices.length > 0) {
-        const date = new Date().toISOString().slice(0, 10);
-        const { error: saveError } = await ctx.supabaseAdmin
-          .from('asking_prices')
-          .upsert(prices.map((p) => ({ card_id: cardId, date, ...p })));
-        // The listings are still worth showing.
-        if (saveError) {
-          console.error('Could not save prices:', saveError.message);
-        }
-      }
+      const { listings } = await lookUpCard(ctx.supabaseAdmin, cardId, card);
       cache.set(cardId, { listings, expiresAt: Date.now() + cacheMillis });
       return Response.json({ listings });
     } catch (e) {

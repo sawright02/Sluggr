@@ -15,6 +15,7 @@ dependencies:
   image_picker: ^1.2.4
   intl: ^0.20.3
   material_ui: ^1.1.0
+  shared_preferences: ^2.5.6
   supabase_flutter: ^2.18.5
   url_launcher: ^6.3.3
 
@@ -27,6 +28,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/fonts/figtree/OFL.txt
+    - assets/icon/sluggr.png
   fonts:
     # One file holding every weight from 300 to 900.
     - family: Figtree

@@ -6,6 +6,7 @@ import '../data/providers.dart';
 import '../format.dart';
 import '../router.dart';
 import 'app_scaffold.dart';
+import 'brand.dart';
 import 'card_tile.dart';
 import 'page_body.dart';
 import 'tile_grid.dart';
@@ -46,10 +47,17 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
-              child: Text(
-                'Find a card',
-                style: Theme.of(context).textTheme.headlineLarge,
+              padding: const EdgeInsets.fromLTRB(20, 12, 8, 12),
+              child: const Row(
+                children: [
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Brand(),
+                    ),
+                  ),
+                  AppearanceButton(),
+                ],
               ),
             ),
             Padding(

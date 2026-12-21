@@ -2,9 +2,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'config.dart';
+import 'data/theme_setting.dart';
 import 'router.dart';
 import 'theme.dart';
 
@@ -19,7 +21,13 @@ Future<void> main() async {
       'Figtree',
     ], await rootBundle.loadString('assets/fonts/figtree/OFL.txt'));
   });
-  runApp(const ProviderScope(child: SluggrApp()));
+  final preferences = await SharedPreferences.getInstance();
+  runApp(
+    ProviderScope(
+      overrides: [preferencesProvider.overrideWithValue(preferences)],
+      child: const SluggrApp(),
+    ),
+  );
 }
 
 class SluggrApp extends ConsumerWidget {
@@ -31,6 +39,7 @@ class SluggrApp extends ConsumerWidget {
       title: 'Sluggr',
       theme: sluggrTheme(Brightness.light),
       darkTheme: sluggrTheme(Brightness.dark),
+      themeMode: ref.watch(themeSettingProvider),
       routerConfig: ref.watch(routerProvider),
       // Pages without an app bar still need a readable status bar.
       builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(

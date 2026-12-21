@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/auth_service.dart';
 import '../data/providers.dart';
 import '../router.dart';
+import 'brand.dart';
 import 'page_body.dart';
 
 /// Email and password sign-in, and account creation. Goes to [from] once
@@ -124,6 +125,8 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
           child: ListView(
             padding: const EdgeInsets.all(20),
             children: [
+              const Center(child: Brand()),
+              const SizedBox(height: 24),
               const Text('Sign in to save cards to your collections.'),
               const SizedBox(height: 16),
               TextFormField(

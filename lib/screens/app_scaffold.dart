@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/providers.dart';
+import 'brand.dart';
 import 'page_body.dart';
 
 enum AppTab { search, scan, collections }
@@ -74,7 +75,7 @@ class PageTitleBar extends StatelessWidget implements PreferredSizeWidget {
         fit: BoxFit.scaleDown,
         child: Text(title, style: Theme.of(context).textTheme.headlineLarge),
       ),
-      actions: actions,
+      actions: [const AppearanceButton(), ...?actions],
     );
   }
 }

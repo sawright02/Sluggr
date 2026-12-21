@@ -15,7 +15,23 @@ class SearchScreen extends ConsumerStatefulWidget {
 }
 
 class _SearchScreenState extends ConsumerState<SearchScreen> {
+  final _text = TextEditingController();
+  final _focus = FocusNode();
   String _query = '';
+
+  @override
+  void dispose() {
+    _text.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  /// Empties the box and its results, ready to type another search.
+  void _clear() {
+    _text.clear();
+    _focus.requestFocus();
+    setState(() => _query = '');
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -43,13 +59,22 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             Padding(
               padding: const EdgeInsets.all(16),
               child: TextField(
+                controller: _text,
+                focusNode: _focus,
                 autocorrect: false,
                 textInputAction: TextInputAction.search,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Search cards',
                   hintText: 'Player, year, set or number',
-                  prefixIcon: Icon(Icons.search),
-                  border: OutlineInputBorder(),
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: _text.text.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'Clear search',
+                          icon: const Icon(Icons.clear),
+                          onPressed: _clear,
+                        ),
+                  border: const OutlineInputBorder(),
                 ),
                 // Searches can call eBay, so wait for the whole query.
                 onSubmitted: (value) {
@@ -59,9 +84,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   ref.invalidate(cardSearchProvider(query));
                   setState(() => _query = query);
                 },
-                onChanged: (value) {
-                  if (value.trim().isEmpty) setState(() => _query = '');
-                },
+                // Also shows or hides the clear button.
+                onChanged: (value) => setState(() {
+                  if (value.trim().isEmpty) _query = '';
+                }),
               ),
             ),
             Expanded(

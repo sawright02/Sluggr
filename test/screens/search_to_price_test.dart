@@ -190,4 +190,30 @@ void main() {
     expect(catalog.searches, 2);
     expect(find.text('Ken Griffey Jr.'), findsOneWidget);
   });
+
+  testWidgets('the clear button shows while there is text, and resets', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(overrides: fakeBackend(), child: const SluggrApp()),
+    );
+    await tester.pumpAndSettle();
+    final clear = find.byTooltip('Clear search');
+    expect(clear, findsNothing);
+
+    await tester.enterText(find.byType(TextField), 'g');
+    await tester.pumpAndSettle();
+    expect(clear, findsOneWidget);
+
+    await search(tester, 'griffey');
+    expect(find.text('Ken Griffey Jr.'), findsOneWidget);
+
+    await tester.tap(clear);
+    await tester.pumpAndSettle();
+    final field = tester.widget<TextField>(find.byType(TextField));
+    expect(field.controller!.text, isEmpty);
+    expect(field.focusNode!.hasFocus, isTrue);
+    expect(find.text('Ken Griffey Jr.'), findsNothing);
+    expect(clear, findsNothing);
+  });
 }

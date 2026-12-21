@@ -3,7 +3,7 @@ import 'package:sluggr/data/mock_card_catalog.dart';
 import 'package:sluggr/data/pricing_provider.dart';
 import 'package:sluggr/main.dart';
 import 'package:sluggr/models/active_listing.dart';
-import 'package:sluggr/models/price_point.dart';
+import 'package:sluggr/models/asking_price.dart';
 import 'package:sluggr/router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,7 +20,7 @@ class _BrokenPricing implements PricingProvider {
       throw Exception('down');
 
   @override
-  Future<List<PricePoint>> soldHistory(String cardId) async =>
+  Future<List<AskingPrice>> askingPrices(String cardId) async =>
       throw Exception('down');
 }
 
@@ -72,7 +72,7 @@ void main() {
     await search(tester, 'griffey');
     await tester.tap(find.text('Ken Griffey Jr.'));
     await tester.pumpAndSettle();
-    // Last sold, and the newest row in the history.
+    // The typical price, and the newest row in the history.
     expect(find.text(r'$50.00'), findsNWidgets(2));
     expect(find.text('Sample Raw listing 1'), findsOneWidget);
 

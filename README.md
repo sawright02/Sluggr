@@ -26,7 +26,7 @@ Then run `flutter run --release` from this folder.
 Two Edge Functions in `supabase/functions/` call eBay's Browse API, sharing the code in `_shared/`. Both need a signed-in user, to protect eBay's daily call limit.
 
 - **`card-search`** builds the card catalog. A query not searched in the last week is looked up on eBay. The function reads the item specifics of the top 20 listings (player, year, set, card number and parallel) and saves each card at least two listings agree on. It remembers the query and its cards in `catalog_searches`, so searching it again within a week doesn't call eBay. Each new query costs 21 eBay calls, out of 5,000 a day.
-- **`ebay-listings`** returns a catalog card's current Buy It Now listings. It only keeps listings whose title names the card's year, set and number.
+- **`ebay-listings`** returns a catalog card's current Buy It Now listings. It only keeps listings whose title names the card's year, set and number. It also saves the median price at each grade to `asking_prices`, one row a day.
 
 Both need two secrets, set under Edge Functions → Secrets in the Supabase dashboard: `EBAY_CLIENT_ID` and `EBAY_CLIENT_SECRET`, from a Production keyset at developer.ebay.com.
 
@@ -36,4 +36,6 @@ Deploy them with the Supabase CLI (`brew install supabase/tap/supabase`, then `s
 
 Test their logic with `node --test supabase/functions/`.
 
-Anyone may read the catalog, but only these functions add to it. Scanning a photo matches against cards already in the catalog, so a card nobody has searched for can't be identified yet. Sold-price history is still sample data, marked as such in the app. The app's tests use the sample cards in `lib/data/mock_card_catalog.dart`.
+Anyone may read the catalog, but only these functions add to it. Scanning a photo matches against cards already in the catalog, so a card nobody has searched for can't be identified yet. The app's tests use the sample cards in `lib/data/mock_card_catalog.dart`.
+
+Prices in the app are these typical asking prices, not sales, since there is no free source of sold prices. A day is saved only if someone opens the card, or a collection holding it, that day.

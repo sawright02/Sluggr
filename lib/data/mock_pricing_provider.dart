@@ -1,10 +1,10 @@
 import '../models/active_listing.dart';
+import '../models/asking_price.dart';
 import '../models/grade.dart';
-import '../models/price_point.dart';
 import 'pricing_provider.dart';
 import 'sample_cards.dart';
 
-/// Made-up prices. They do not reflect what any card is worth.
+/// Made-up prices, for tests. They do not reflect what any card is worth.
 class MockPricingProvider implements PricingProvider {
   const MockPricingProvider();
 
@@ -34,7 +34,7 @@ class MockPricingProvider implements PricingProvider {
     return [
       for (final MapEntry(key: grade, value: multiplier)
           in _gradeMultipliers.entries)
-        // No PSA 10 listings, so one grade has sales but nothing for sale.
+        // No PSA 10 listings, so one grade has a price but nothing for sale.
         if (grade != Grade.graded(Grader.psa, 10))
           for (final (index, percent) in [98, 110, 125].indexed)
             ActiveListing(
@@ -46,18 +46,17 @@ class MockPricingProvider implements PricingProvider {
   }
 
   @override
-  Future<List<PricePoint>> soldHistory(String cardId) async {
+  Future<List<AskingPrice>> askingPrices(String cardId) async {
     final base = _baseCents[cardId];
     if (base == null) return const [];
     return [
       for (final MapEntry(key: grade, value: multiplier)
           in _gradeMultipliers.entries)
         for (final (index, percent) in [100, 96, 104, 91, 88].indexed)
-          PricePoint(
-            id: '$cardId-${grade.key}-$index',
+          AskingPrice(
             cardId: cardId,
-            source: 'mock',
             grade: grade,
+            listings: 3,
             priceCents: base * multiplier * percent ~/ 100,
             date: DateTime(2026, 12 - index, 10),
           ),

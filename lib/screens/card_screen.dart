@@ -57,15 +57,15 @@ class _CardPricesState extends ConsumerState<_CardPrices> {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final CardPrices(:listings, :sales, :listingsStatus) = widget.prices;
+    final CardPrices(:listings, :asking, :listingsStatus) = widget.prices;
     final grades = {
-      for (final sale in sales) sale.grade,
+      for (final price in asking) price.grade,
       for (final listing in listings) listing.grade,
     }.toList()..sort(_compareGrades);
     final grade = grades.contains(_picked) ? _picked : grades.firstOrNull;
     final gradeListings = listings.where((l) => l.grade == grade).toList()
       ..sort((a, b) => a.priceCents.compareTo(b.priceCents));
-    final gradeSales = sales.where((s) => s.grade == grade).toList();
+    final gradeAsking = asking.where((p) => p.grade == grade).toList();
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -112,10 +112,17 @@ class _CardPricesState extends ConsumerState<_CardPrices> {
             ],
           ),
           const SizedBox(height: 24),
-          if (gradeSales.firstOrNull case final latest?) ...[
-            Text('Last sold', style: text.labelLarge),
+          if (gradeAsking.firstOrNull case final latest?) ...[
+            Text('Typical asking price', style: text.labelLarge),
             Text(formatCents(latest.priceCents), style: text.displaySmall),
-            Text('${formatDate(latest.date)} · sample data'),
+            Text(
+              '${latest.listings == 1 ? 'From 1 eBay listing' : 'Middle price of ${latest.listings} eBay listings'}'
+              ' · ${formatDate(latest.date)}',
+            ),
+            Text(
+              'Cards usually sell for less than they list for.',
+              style: text.bodySmall,
+            ),
             const SizedBox(height: 24),
           ],
           Text('For sale now', style: text.titleLarge),
@@ -142,15 +149,18 @@ class _CardPricesState extends ConsumerState<_CardPrices> {
               ),
           ],
           const SizedBox(height: 24),
-          Text('Sold history', style: text.titleLarge),
-          Text('Sample data. These are not real sales.', style: text.bodySmall),
-          if (gradeSales.isEmpty)
+          Text('Asking price history', style: text.titleLarge),
+          Text(
+            'The typical asking price on each day this card was looked up.',
+            style: text.bodySmall,
+          ),
+          if (gradeAsking.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 16),
-              child: Text('No ${grade.label} sales recorded.'),
+              child: Text('No ${grade.label} prices saved yet.'),
             ),
-          for (final sale in gradeSales)
-            _PriceRow(label: formatDate(sale.date), cents: sale.priceCents),
+          for (final price in gradeAsking)
+            _PriceRow(label: formatDate(price.date), cents: price.priceCents),
         ],
       ],
     );

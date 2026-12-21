@@ -118,8 +118,8 @@ class _Items extends ConsumerWidget {
           ),
         const SizedBox(height: 8),
         Text(
-          'Each card is valued at its last sale for its grade. Sample data: '
-          'these are not real prices.',
+          'Each card is valued at its typical eBay asking price for its grade. '
+          'Cards usually sell for less.',
           style: text.bodySmall,
         ),
         const SizedBox(height: 16),

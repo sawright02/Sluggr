@@ -1,16 +1,15 @@
 import 'package:supabase_flutter/supabase_flutter.dart' as supabase;
 
 import '../models/active_listing.dart';
-import '../models/price_point.dart';
+import '../models/asking_price.dart';
 import 'pricing_provider.dart';
 
-/// Live eBay listings, through the ebay-listings Edge Function, with sold
-/// history from [sales] until there is a real source for it.
+/// Live eBay listings, through the ebay-listings Edge Function, and the
+/// typical asking prices it saves each time it looks a card up.
 class EbayPricingProvider implements PricingProvider {
-  const EbayPricingProvider(this._functions, {required this.sales});
+  const EbayPricingProvider(this._client);
 
-  final supabase.FunctionsClient _functions;
-  final PricingProvider sales;
+  final supabase.SupabaseClient _client;
 
   /// The function checks for a signed-in user, to protect eBay's call limit.
   @override
@@ -18,7 +17,7 @@ class EbayPricingProvider implements PricingProvider {
 
   @override
   Future<List<ActiveListing>> activeListings(String cardId) async {
-    final response = await _functions.invoke(
+    final response = await _client.functions.invoke(
       'ebay-listings',
       body: {'card_id': cardId},
     );
@@ -30,6 +29,12 @@ class EbayPricingProvider implements PricingProvider {
   }
 
   @override
-  Future<List<PricePoint>> soldHistory(String cardId) =>
-      sales.soldHistory(cardId);
+  Future<List<AskingPrice>> askingPrices(String cardId) async {
+    final rows = await _client
+        .from('asking_prices')
+        .select('card_id, grade, price_cents, listings, date')
+        .eq('card_id', cardId)
+        .order('date', ascending: false);
+    return rows.map(AskingPrice.fromJson).toList();
+  }
 }

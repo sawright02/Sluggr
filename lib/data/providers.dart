@@ -2,15 +2,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 
 import '../models/active_listing.dart';
+import '../models/asking_price.dart';
 import '../models/collection.dart';
 import '../models/grade.dart';
-import '../models/price_point.dart';
 import 'auth_service.dart';
 import 'card_catalog.dart';
 import 'card_photo_reader.dart';
 import 'collection_repository.dart';
 import 'ebay_pricing_provider.dart';
-import 'mock_pricing_provider.dart';
 import 'pricing_provider.dart';
 import 'supabase_card_catalog.dart';
 
@@ -19,12 +18,9 @@ final cardCatalogProvider = Provider<CardCatalog>(
   (ref) => SupabaseCardCatalog(Supabase.instance.client),
 );
 
-/// Live eBay listings; sold history is still sample data.
+/// Live eBay listings and the asking prices saved from them.
 final pricingProvider = Provider<PricingProvider>(
-  (ref) => EbayPricingProvider(
-    Supabase.instance.client.functions,
-    sales: const MockPricingProvider(),
-  ),
+  (ref) => EbayPricingProvider(Supabase.instance.client),
 );
 
 final cardPhotoReaderProvider = Provider<CardPhotoReader>(
@@ -46,26 +42,27 @@ enum ListingsStatus {
   /// Listings need a signed-in user, and nobody is signed in.
   signedOut,
 
-  /// Listings failed to load. Sales may still have loaded.
+  /// Listings failed to load. Saved prices may still have loaded.
   failed,
 }
 
 class CardPrices {
   const CardPrices({
-    required this.sales,
+    required this.asking,
     this.listings = const [],
     this.listingsStatus = ListingsStatus.loaded,
   });
 
-  /// Newest first.
-  final List<PricePoint> sales;
+  /// Typical asking prices, newest first.
+  final List<AskingPrice> asking;
 
   /// Empty unless [listingsStatus] is [ListingsStatus.loaded].
   final List<ActiveListing> listings;
   final ListingsStatus listingsStatus;
 }
 
-/// A card's prices. Fails only if sales fail; listings fail on their own.
+/// A card's prices. Fails only if the saved asking prices do; listings fail on
+/// their own.
 final cardPricesProvider = FutureProvider.autoDispose
     .family<CardPrices, String>((ref, cardId) async {
       final source = ref.watch(pricingProvider);
@@ -82,11 +79,13 @@ final cardPricesProvider = FutureProvider.autoDispose
         }
       }
 
-      final ((listed, status), sales) = await (
-        listings(),
-        source.soldHistory(cardId),
-      ).wait;
-      return CardPrices(sales: sales, listings: listed, listingsStatus: status);
+      // Listings first, since fetching them saves today's asking prices.
+      final (listed, status) = await listings();
+      return CardPrices(
+        asking: await source.askingPrices(cardId),
+        listings: listed,
+        listingsStatus: status,
+      );
     });
 
 // Accounts and collections ----------------------------------------------
@@ -122,13 +121,31 @@ final collectionsProvider =
       return ref.watch(collectionRepositoryProvider).collections();
     });
 
-/// What one copy of a card at a grade is worth: its latest sale at that
-/// grade, or null if it has none.
+/// A card's asking prices, newest first, looked up on eBay again if none were
+/// saved today. Falls back to older prices if that fails.
+final _currentAskingProvider = FutureProvider.autoDispose
+    .family<List<AskingPrice>, String>((ref, cardId) async {
+      final source = ref.watch(pricingProvider);
+      final saved = await source.askingPrices(cardId);
+      final now = DateTime.now().toUtc();
+      final today = DateTime(now.year, now.month, now.day);
+      final latest = saved.firstOrNull;
+      if (latest != null && !latest.date.isBefore(today)) return saved;
+      try {
+        await source.activeListings(cardId);
+        return await source.askingPrices(cardId);
+      } catch (_) {
+        return saved;
+      }
+    });
+
+/// What one copy of a card at a grade typically lists for: its latest asking
+/// price at that grade, or null if it has none.
 final cardValueProvider = FutureProvider.autoDispose
     .family<int?, (String cardId, Grade grade)>((ref, key) async {
       final (cardId, grade) = key;
-      final sales = await ref.watch(pricingProvider).soldHistory(cardId);
-      return sales.where((sale) => sale.grade == grade).firstOrNull?.priceCents;
+      final prices = await ref.watch(_currentAskingProvider(cardId).future);
+      return prices.where((p) => p.grade == grade).firstOrNull?.priceCents;
     });
 
 class ValuedItem {

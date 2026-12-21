@@ -4,6 +4,7 @@ import { test } from 'node:test';
 
 import {
   type Card,
+  askingPrices,
   fold,
   gradeOf,
   matchesCard,
@@ -95,6 +96,23 @@ test('drops the wrong cards seen for the 2011 Trout', () => {
   assert.ok(matchesCard('Mike Trout Topps 2011 Update Series US175 Rookie Card', trout));
 });
 
+test('drops signed copies, whose grade may be the autograph’s', () => {
+  const griffey: Card = {
+    player: 'Ken Griffey Jr.',
+    year: 1989,
+    number: '1',
+    variant: null,
+    setName: 'Upper Deck',
+  };
+  // A real listing from the card's page on 2026-12-21.
+  assert.ok(!matchesCard(
+    '1989 Upper Deck Star Rookie #1 Ken Griffey Jr RC Authentic PSA 10 Auto GEM MINT',
+    griffey,
+  ));
+  assert.ok(!matchesCard('1989 Upper Deck #1 Ken Griffey Jr. SIGNED', griffey));
+  assert.ok(matchesCard('1989 Upper Deck #1 Ken Griffey Jr. PSA 10', griffey));
+});
+
 test('needs the year, set and card number', () => {
   assert.ok(matchesCard('2011 Topps Update Mike Trout US-175 RC', trout));
   assert.ok(matchesCard('2011 Topps Update Mike Trout US 175 RC', trout));
@@ -145,4 +163,29 @@ test('builds listings from eBay results, skipping unusable ones', () => {
       image_url: null,
     },
   ]);
+});
+
+test('takes the median asking price at each grade', () => {
+  const listing = (grade: string, price_cents: number) => ({
+    title: 'Trout',
+    grade,
+    price_cents,
+    url: 'https://www.ebay.com/itm/1',
+    image_url: null,
+  });
+  assert.deepEqual(
+    askingPrices([
+      // One wild price barely moves a median.
+      listing('raw', 999900),
+      listing('raw', 30000),
+      listing('raw', 32500),
+      listing('psa-10', 100001),
+      listing('psa-10', 90000),
+    ]),
+    [
+      { grade: 'raw', price_cents: 32500, listings: 3 },
+      { grade: 'psa-10', price_cents: 95001, listings: 2 },
+    ],
+  );
+  assert.deepEqual(askingPrices([]), []);
 });

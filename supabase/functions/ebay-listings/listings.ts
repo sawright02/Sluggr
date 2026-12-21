@@ -130,6 +130,10 @@ const notOneRealCard = [
   'archives',
 ];
 
+// Signed copies are priced apart, and their grade is often the autograph's, as
+// in "Authentic PSA 10 Auto".
+const signedWords = ['auto', 'autograph', 'autographed', 'signed', 'signature'];
+
 function hasPhrase(folded: string, phrase: string): boolean {
   return ` ${folded} `.includes(` ${phrase} `);
 }
@@ -170,6 +174,7 @@ export function matchesCard(title: string, card: Card): boolean {
   }
   if (!hasCardNumber(folded, card.number)) return false;
   if (notOneRealCard.some((word) => hasPhrase(folded, word))) return false;
+  if (signedWords.some((word) => hasPhrase(folded, word))) return false;
   if (card.variant) {
     return fold(card.variant)
       .split(' ')
@@ -197,4 +202,28 @@ export function toListings(items: ItemSummary[], card: Card): Listing[] {
     });
   }
   return listings;
+}
+
+/** A grade's typical asking price: the median of its listings. */
+export type AskingPrice = {
+  grade: string;
+  price_cents: number;
+  listings: number;
+};
+
+/** The median asking price at each grade. */
+export function askingPrices(listings: Listing[]): AskingPrice[] {
+  const byGrade = new Map<string, number[]>();
+  for (const { grade, price_cents } of listings) {
+    byGrade.set(grade, [...(byGrade.get(grade) ?? []), price_cents]);
+  }
+  return [...byGrade].map(([grade, prices]) => {
+    prices.sort((a, b) => a - b);
+    const middle = Math.floor(prices.length / 2);
+    const median =
+      prices.length % 2 === 1
+        ? prices[middle]
+        : Math.round((prices[middle - 1] + prices[middle]) / 2);
+    return { grade, price_cents: median, listings: prices.length };
+  });
 }

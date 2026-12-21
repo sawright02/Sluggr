@@ -3,8 +3,8 @@ import 'package:sluggr/data/pricing_provider.dart';
 import 'package:sluggr/data/sample_cards.dart';
 import 'package:sluggr/main.dart';
 import 'package:sluggr/models/active_listing.dart';
+import 'package:sluggr/models/asking_price.dart';
 import 'package:sluggr/models/grade.dart';
-import 'package:sluggr/models/price_point.dart';
 import 'package:sluggr/router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,7 +12,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../fakes.dart';
 
-/// Like the eBay provider: listings need sign-in, sales are samples.
+/// Like the eBay provider: listings need sign-in. Saved prices are samples.
 class _LivePricing implements PricingProvider {
   _LivePricing({this.listings = const [], this.broken = false});
 
@@ -31,8 +31,8 @@ class _LivePricing implements PricingProvider {
   }
 
   @override
-  Future<List<PricePoint>> soldHistory(String cardId) =>
-      const MockPricingProvider().soldHistory(cardId);
+  Future<List<AskingPrice>> askingPrices(String cardId) =>
+      const MockPricingProvider().askingPrices(cardId);
 }
 
 void main() {
@@ -62,8 +62,8 @@ void main() {
 
     expect(find.text('Sign in to see copies for sale on eBay.'), findsOne);
     expect(pricing.calls, 0);
-    // Sales still show.
-    expect(find.text('Last sold'), findsOneWidget);
+    // Saved prices still show.
+    expect(find.text('Typical asking price'), findsOneWidget);
 
     await tester.tap(find.widgetWithText(TextButton, 'Sign in'));
     await tester.pumpAndSettle();
@@ -116,16 +116,16 @@ void main() {
     await tester.tap(find.widgetWithText(ChoiceChip, 'SGC 8'));
     await tester.pumpAndSettle();
     expect(find.text('Griffey SGC 8'), findsOneWidget);
-    expect(find.text('No SGC 8 sales recorded.'), findsOneWidget);
+    expect(find.text('No SGC 8 prices saved yet.'), findsOneWidget);
   });
 
-  testWidgets('keeps showing sales when eBay fails', (tester) async {
+  testWidgets('keeps showing saved prices when eBay fails', (tester) async {
     await openGriffey(
       tester,
       auth: FakeAuthService(signedIn: FakeAuthService.user),
       pricing: _LivePricing(broken: true),
     );
     expect(find.textContaining('eBay listings aren’t loading'), findsOne);
-    expect(find.text('Last sold'), findsOneWidget);
+    expect(find.text('Typical asking price'), findsOneWidget);
   });
 }

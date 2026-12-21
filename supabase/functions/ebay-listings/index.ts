@@ -5,6 +5,9 @@
 // Needs the EBAY_CLIENT_ID and EBAY_CLIENT_SECRET secrets. The card is looked
 // up here rather than taken from the request, so callers can only search for
 // catalog cards.
+//
+// Each lookup also saves the day's typical asking price at each grade to
+// asking_prices, which is how price history builds up.
 
 import { withSupabase } from 'npm:@supabase/server@1';
 
@@ -13,6 +16,7 @@ import {
   type Card,
   type ItemSummary,
   type Listing,
+  askingPrices,
   searchQuery,
   toListings,
 } from './listings.ts';
@@ -67,6 +71,17 @@ export default {
       });
       const items = (body.itemSummaries as ItemSummary[] | undefined) ?? [];
       const listings = toListings(items, card);
+      const prices = askingPrices(listings);
+      if (prices.length > 0) {
+        const date = new Date().toISOString().slice(0, 10);
+        const { error: saveError } = await ctx.supabaseAdmin
+          .from('asking_prices')
+          .upsert(prices.map((p) => ({ card_id: cardId, date, ...p })));
+        // The listings are still worth showing.
+        if (saveError) {
+          console.error('Could not save prices:', saveError.message);
+        }
+      }
       cache.set(cardId, { listings, expiresAt: Date.now() + cacheMillis });
       return Response.json({ listings });
     } catch (e) {

@@ -77,7 +77,7 @@ void main() {
 
     await tapText(tester, 'View');
     expect(find.text('My collection'), findsOneWidget);
-    // Two raw copies at the last sale of $50.00 each.
+    // Two raw copies at the typical asking price of $50.00 each.
     expect(find.text(r'$100.00'), findsNWidgets(2));
     expect(find.text(r'Quantity 2 × $50.00'), findsOneWidget);
   });

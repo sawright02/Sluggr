@@ -36,7 +36,14 @@ void main() {
       (base.id, base.setId, base.player, base.year, base.number, base.variant),
       ('c1', 'set1', 'Example Player', 2011, 'US175', null),
     );
-    expect(TradingCard.fromJson({...row, 'variant': 'Gold'}).variant, 'Gold');
+    expect(base.imageUrl, isNull);
+    final gold = TradingCard.fromJson({
+      ...row,
+      'variant': 'Gold',
+      'image_url': 'https://i.ebayimg.com/images/g/abc/s-l225.jpg',
+    });
+    expect(gold.variant, 'Gold');
+    expect(gold.imageUrl, 'https://i.ebayimg.com/images/g/abc/s-l225.jpg');
   });
 
   test('PricePoint', () {

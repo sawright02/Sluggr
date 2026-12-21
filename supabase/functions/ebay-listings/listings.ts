@@ -180,7 +180,11 @@ export function matchesCard(title: string, card: Card): boolean {
       .split(' ')
       .every((word) => hasPhrase(folded, word));
   }
-  return !notBaseCard.some((word) => hasPhrase(folded, word));
+  // Words in the set's own name, as in Topps Chrome, don't mark a parallel.
+  const set = fold(card.setName);
+  return !notBaseCard.some(
+    (word) => hasPhrase(folded, word) && !hasPhrase(set, word),
+  );
 }
 
 /** The listings that are this card, with a grade and a US price. */
@@ -202,6 +206,22 @@ export function toListings(items: ItemSummary[], card: Card): Listing[] {
     });
   }
   return listings;
+}
+
+/**
+ * The photo to show for a card. Keeps [current] while its listing is still up,
+ * so the photo doesn't change daily; otherwise takes the best match's photo,
+ * preferring ungraded copies, which aren't in slabs. Keeps [current] too if
+ * no listing has a photo.
+ */
+export function cardPhoto(
+  listings: Listing[],
+  current: string | null,
+): string | null {
+  const withPhoto = listings.filter((l) => l.image_url !== null);
+  if (withPhoto.some((l) => l.image_url === current)) return current;
+  const best = withPhoto.find((l) => l.grade === 'raw') ?? withPhoto[0];
+  return best?.image_url ?? current;
 }
 
 /** A grade's typical asking price: the median of its listings. */

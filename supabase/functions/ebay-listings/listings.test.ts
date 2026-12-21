@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import {
   type Card,
   askingPrices,
+  cardPhoto,
   fold,
   gradeOf,
   matchesCard,
@@ -188,4 +189,40 @@ test('takes the median asking price at each grade', () => {
     ],
   );
   assert.deepEqual(askingPrices([]), []);
+});
+
+test('picks a photo and keeps it while its listing is up', () => {
+  const photo = (grade: string, image_url: string | null) => ({
+    title: '',
+    grade,
+    price_cents: 1,
+    url: '',
+    image_url,
+  });
+  const listings = [
+    photo('psa-10', 'slab'),
+    photo('raw', null),
+    photo('raw', 'raw1'),
+    photo('raw', 'raw2'),
+  ];
+  assert.equal(cardPhoto(listings, null), 'raw1');
+  assert.equal(cardPhoto(listings, 'raw2'), 'raw2');
+  assert.equal(cardPhoto(listings, 'ended'), 'raw1');
+  assert.equal(cardPhoto(listings.slice(0, 2), null), 'slab');
+  assert.equal(cardPhoto([], 'ended'), 'ended');
+  assert.equal(cardPhoto([], null), null);
+});
+
+test('matches sets named like a parallel, such as Topps Chrome', () => {
+  const chrome: Card = {
+    player: 'Pete Crow-Armstrong',
+    year: 2024,
+    number: '16',
+    variant: null,
+    setName: 'Topps Chrome',
+  };
+  const title = '2024 Topps Chrome Pete Crow-Armstrong #16 RC';
+  assert.ok(matchesCard(title, chrome));
+  assert.ok(!matchesCard(`${title} Gold Refractor`, chrome));
+  assert.ok(!matchesCard(title, { ...chrome, setName: 'Topps' }));
 });

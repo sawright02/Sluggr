@@ -8,6 +8,7 @@ class TradingCard {
     required this.year,
     required this.number,
     this.variant,
+    this.imageUrl,
   });
 
   factory TradingCard.fromJson(Map<String, dynamic> json) => TradingCard(
@@ -17,6 +18,7 @@ class TradingCard {
     year: json['year'] as int,
     number: json['number'] as String,
     variant: json['variant'] as String?,
+    imageUrl: json['image_url'] as String?,
   );
 
   final String id;
@@ -29,4 +31,7 @@ class TradingCard {
 
   /// The parallel or variation, or null for the base card.
   final String? variant;
+
+  /// A photo from one of its eBay listings, if it has had any.
+  final String? imageUrl;
 }

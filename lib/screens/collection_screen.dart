@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/providers.dart';
 import '../format.dart';
+import 'card_image.dart';
 import 'card_tile.dart';
 import 'collections_screen.dart';
 import 'page_body.dart';
@@ -180,6 +181,7 @@ class _ItemTile extends StatelessWidget {
       child: Column(
         children: [
           ListTile(
+            leading: CardImage(url: entry?.card.imageUrl, width: 40),
             title: Text(entry?.card.player ?? 'Unknown card'),
             subtitle: Text([?entry?.description, item.grade.label].join(' · ')),
             trailing: Text(

@@ -9,6 +9,7 @@ import '../format.dart';
 import '../models/grade.dart';
 import '../router.dart';
 import 'add_to_collection_sheet.dart';
+import 'card_image.dart';
 import 'card_tile.dart';
 import 'page_body.dart';
 
@@ -70,8 +71,30 @@ class _CardPricesState extends ConsumerState<_CardPrices> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Text(widget.entry.card.player, style: text.headlineMedium),
-        Text(widget.entry.description, style: text.bodyLarge),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            CardImage(
+              url: widget.entry.card.imageUrl,
+              width: 120,
+              fit: BoxFit.contain,
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(widget.entry.card.player, style: text.headlineMedium),
+                  Text(widget.entry.description, style: text.bodyLarge),
+                  if (widget.entry.card.imageUrl != null) ...[
+                    const SizedBox(height: 8),
+                    Text('Photo from an eBay listing', style: text.bodySmall),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
         const SizedBox(height: 16),
         Align(
           alignment: Alignment.centerLeft,

@@ -17,7 +17,7 @@ class SupabaseCardCatalog implements CardCatalog {
   static const _identifyLimit = 2000;
 
   static const _columns =
-      'id, set_id, player, year, number, variant, '
+      'id, set_id, player, year, number, variant, image_url, '
       'card_sets(id, sport_id, name)';
 
   /// The function checks for a signed-in user, to protect eBay's call limit.

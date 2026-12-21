@@ -54,7 +54,7 @@ const pageSize = 1000;
 /** How long a query's results stand before eBay is asked again. */
 const searchFreshMillis = 7 * 24 * 60 * 60 * 1000;
 
-const cardColumns = 'id, set_id, player, year, number, variant';
+const cardColumns = 'id, set_id, player, year, number, variant, image_url';
 const setColumns = 'id, sport_id, name';
 
 type CardRow = {
@@ -64,6 +64,7 @@ type CardRow = {
   year: number;
   number: string;
   variant: string | null;
+  image_url: string | null;
 };
 type SetRow = { id: string; sport_id: string; name: string };
 
@@ -156,7 +157,16 @@ async function cardId(
   const existing = (rows as CardRow[]).find((row) =>
     sameCard({ ...row, setName: candidate.setName }, candidate),
   );
-  if (existing) return existing.id;
+  if (existing) {
+    if (!existing.image_url && candidate.imageUrl) {
+      const { error: photoError } = await db
+        .from('cards')
+        .update({ image_url: candidate.imageUrl })
+        .eq('id', existing.id);
+      if (photoError) throw photoError;
+    }
+    return existing.id;
+  }
   const { data, error: insertError } = await db
     .from('cards')
     .insert({
@@ -165,6 +175,7 @@ async function cardId(
       year: candidate.year,
       number: candidate.number,
       variant: candidate.variant,
+      image_url: candidate.imageUrl,
     })
     .select('id')
     .single();

@@ -5,6 +5,7 @@ import { fold } from '../ebay-listings/listings.ts';
 
 /** The parts of an eBay item, from getItems, that describe the card. */
 export type Item = {
+  image?: { imageUrl?: string };
   localizedAspects?: { name: string; value: string }[];
 };
 
@@ -29,7 +30,11 @@ export type ListedCard = {
 };
 
 /** A card that enough listings agree on. */
-export type CardCandidate = ListedCard & { listings: number };
+export type CardCandidate = ListedCard & {
+  listings: number;
+  /** From the first of its listings that has one. */
+  imageUrl: string | null;
+};
 
 /** How many listings must agree before a card is believed. */
 export const minListings = 2;
@@ -189,23 +194,28 @@ export function candidates(
   distributions: AspectDistribution[],
   query: string,
 ): CardCandidate[] {
-  const groups = new Map<string, { card: ListedCard; numbers: string[] }>();
+  const groups = new Map<
+    string,
+    { card: ListedCard; numbers: string[]; imageUrl: string | null }
+  >();
   for (const item of items) {
     const card = listedCard(item, distributions);
     if (!card) continue;
     const key = cardKey(card);
-    const group = groups.get(key) ?? { card, numbers: [] };
+    const group = groups.get(key) ?? { card, numbers: [], imageUrl: null };
     group.numbers.push(card.number);
+    group.imageUrl ??= item.image?.imageUrl ?? null;
     groups.set(key, group);
   }
   const found: CardCandidate[] = [];
-  for (const { card, numbers } of groups.values()) {
+  for (const { card, numbers, imageUrl } of groups.values()) {
     if (numbers.length < minListings) continue;
     if (!matchesQuery(card, query)) continue;
     found.push({
       ...card,
       number: mostCommon(numbers),
       listings: numbers.length,
+      imageUrl,
     });
   }
   return found.sort((a, b) => b.listings - a.listings);

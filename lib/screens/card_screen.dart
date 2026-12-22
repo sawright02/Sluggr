@@ -108,7 +108,14 @@ class _CardPricesState extends ConsumerState<_CardPrices> {
                   style: text.displaySmall,
                 ),
               ),
-              if (gradeAsking.length > 1) PriceTrend(prices: gradeAsking),
+              if (gradeAsking.length > 1)
+                PriceTrend(
+                  points: [
+                    for (final price in gradeAsking)
+                      (date: price.date, cents: price.priceCents),
+                  ],
+                  label: 'Asking price was',
+                ),
             ],
           ),
           const SizedBox(height: 4),

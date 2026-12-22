@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/providers.dart';
 import '../format.dart';
+import '../router.dart';
 import 'app_scaffold.dart';
 import 'card_image.dart';
 import 'card_tile.dart';
@@ -258,7 +259,7 @@ class _AddTile extends StatelessWidget {
       borderRadius: BorderRadius.circular(8),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => context.go('/'),
+        onTap: () => context.go(searchPath()),
         child: SizedBox(
           width: width,
           height: width * 7 / 5,

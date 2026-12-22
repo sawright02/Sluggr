@@ -54,7 +54,16 @@ class _SignInCatalog implements CardCatalog {
 }
 
 void main() {
+  /// Opens search from the start page, unless it is open already.
+  Future<void> openSearch(WidgetTester tester) async {
+    await tester.pumpAndSettle();
+    if (find.byType(TextField).evaluate().isNotEmpty) return;
+    await tester.tap(find.text('Player, year, set or number'));
+    await tester.pumpAndSettle();
+  }
+
   Future<void> search(WidgetTester tester, String query) async {
+    await openSearch(tester);
     await tester.enterText(find.byType(TextField), query);
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
@@ -94,7 +103,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(overrides: fakeBackend(), child: const SluggrApp()),
     );
-    await tester.pumpAndSettle();
+    await openSearch(tester);
     final box = find.byType(TextField);
     bool keyboard() => tester.testTextInput.isVisible;
 
@@ -187,6 +196,7 @@ void main() {
         child: const SluggrApp(),
       ),
     );
+    await openSearch(tester);
     await tester.enterText(find.byType(TextField), 'griffey');
     await tester.pumpAndSettle();
     expect(catalog.searches, 0);
@@ -244,7 +254,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(overrides: fakeBackend(), child: const SluggrApp()),
     );
-    await tester.pumpAndSettle();
+    await openSearch(tester);
     final clear = find.byTooltip('Clear search');
     expect(clear, findsNothing);
 

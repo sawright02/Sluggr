@@ -247,10 +247,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('fan@example.com'), findsOneWidget);
     await tapText(tester, 'Sign out');
-    expect(
-      find.textContaining('Search for a card to see its prices'),
-      findsOne,
-    );
+    expect(find.text('What’s your card worth?'), findsOne);
     expect(auth.currentUser, isNull);
   });
 

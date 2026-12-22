@@ -8,7 +8,7 @@ import '../data/providers.dart';
 import 'brand.dart';
 import 'page_body.dart';
 
-enum AppTab { search, scan, collections }
+enum AppTab { home, scan, collections }
 
 /// A main page, with the bar that switches between them: at the bottom on
 /// phones, and at the top of wide windows.
@@ -114,9 +114,9 @@ class _TabBar extends ConsumerWidget {
                   children: [
                     Expanded(
                       child: _TabItem(
-                        icon: Icons.search,
-                        label: 'Search',
-                        selected: tab == AppTab.search,
+                        icon: Icons.home_outlined,
+                        label: 'Home',
+                        selected: tab == AppTab.home,
                         onTap: () => context.go('/'),
                       ),
                     ),

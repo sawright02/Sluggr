@@ -5,6 +5,7 @@ import '../models/active_listing.dart';
 import '../models/asking_price.dart';
 import '../models/collection.dart';
 import '../models/grade.dart';
+import '../models/value_history.dart';
 import 'auth_service.dart';
 import 'card_catalog.dart';
 import 'card_photo_reader.dart';
@@ -181,12 +182,10 @@ class ValuedItem {
   int? get totalCents => unitCents == null ? null : unitCents! * item.quantity;
 }
 
-class CollectionValue {
-  const CollectionValue({required this.collection, required this.items});
+/// Some of the user's cards and what they add up to.
+class CardsValue {
+  const CardsValue({required this.items});
 
-  final Collection collection;
-
-  /// Sorted by player.
   final List<ValuedItem> items;
 
   int get totalCents =>
@@ -203,6 +202,13 @@ class CollectionValue {
   int get roughCount => items
       .where((item) => item.price?.isRough ?? false)
       .fold(0, (sum, item) => sum + item.item.quantity);
+}
+
+/// One collection's cards, sorted by player.
+class CollectionValue extends CardsValue {
+  const CollectionValue({required this.collection, required super.items});
+
+  final Collection collection;
 }
 
 /// A collection with each card's value, or null if there is no such
@@ -230,3 +236,37 @@ final collectionValueProvider = FutureProvider.autoDispose
       );
       return CollectionValue(collection: contents.collection, items: items);
     });
+
+/// The cards in all the user's collections, most valuable first.
+final allCardsProvider = FutureProvider.autoDispose<CardsValue>((ref) async {
+  final all = await ref.watch(collectionsProvider.future);
+  final values = await Future.wait([
+    for (final contents in all)
+      ref.watch(collectionValueProvider(contents.collection.id).future),
+  ]);
+  final items = [for (final value in values) ...?value?.items]
+    ..sort((a, b) => (b.totalCents ?? -1).compareTo(a.totalCents ?? -1));
+  return CardsValue(items: items);
+});
+
+/// What the user's cards today would have added up to on earlier days, newest
+/// first.
+final valueHistoryProvider = FutureProvider.autoDispose<List<ValuePoint>>((
+  ref,
+) async {
+  final cards = await ref.watch(allCardsProvider.future);
+  return valueHistory(
+    await Future.wait([
+      for (final ValuedItem(:item, :price) in cards.items)
+        if (price != null)
+          ref
+              .watch(_currentAskingProvider(item.cardId).future)
+              .then(
+                (prices) => (
+                  quantity: item.quantity,
+                  prices: prices.where((p) => p.grade == item.grade).toList(),
+                ),
+              ),
+    ]),
+  );
+});

@@ -6,6 +6,7 @@ import 'data/providers.dart';
 import 'screens/card_screen.dart';
 import 'screens/collection_screen.dart';
 import 'screens/collections_screen.dart';
+import 'screens/home_screen.dart';
 import 'screens/new_password_screen.dart';
 import 'screens/scan_screen.dart';
 import 'screens/search_screen.dart';
@@ -47,6 +48,15 @@ String afterSignIn(String? from) =>
 /// Where a password reset link leads, once it has signed the user in.
 const newPasswordPath = '/new-password';
 
+/// The search page, already showing results if there is a [query].
+String searchPath([String? query]) => Uri(
+  path: '/search',
+  queryParameters: query == null ? null : {'q': query},
+).toString();
+
+/// A card opened from search, so going back returns to the results.
+String foundCardPath(String id) => '/search/cards/${Uri.encodeComponent(id)}';
+
 String collectionPath(String id) => '/collections/${Uri.encodeComponent(id)}';
 
 final routerProvider = Provider<GoRouter>((ref) {
@@ -72,8 +82,20 @@ final routerProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(
         path: '/',
-        builder: (context, state) => const SearchScreen(),
+        builder: (context, state) => const HomeScreen(),
         routes: [
+          GoRoute(
+            path: 'search',
+            builder: (context, state) =>
+                SearchScreen(query: state.uri.queryParameters['q']),
+            routes: [
+              GoRoute(
+                path: 'cards/:id',
+                builder: (context, state) =>
+                    CardScreen(cardId: state.pathParameters['id']!),
+              ),
+            ],
+          ),
           GoRoute(
             path: 'scan',
             pageBuilder: (context, state) =>

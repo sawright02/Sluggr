@@ -2,34 +2,36 @@ import 'package:material_ui/material_ui.dart';
 
 const _font = 'Figtree';
 
-/// The app's look: plain surfaces that leave the color to the cards.
+// From the app icon.
+const _navy = Color(0xFF213242);
+const _gold = Color(0xFFD5A64E);
+const _sky = Color(0xFF82E0F9);
+
+/// The app's look, in the icon's colors: sky blue for lines and links, gold
+/// for main buttons, and navy for text or, in the dark, for surfaces.
 ThemeData sluggrTheme(Brightness brightness) {
   final dark = brightness == Brightness.dark;
-  final colors =
-      ColorScheme.fromSeed(
-        seedColor: const Color(0xFF1F3FD6),
-        brightness: brightness,
-      ).copyWith(
-        primary: dark ? const Color(0xFFAEBBFF) : const Color(0xFF1F3FD6),
-        onPrimary: dark ? const Color(0xFF0B1A66) : Colors.white,
-        surface: dark ? const Color(0xFF111318) : Colors.white,
-        onSurface: dark ? const Color(0xFFF1F2F6) : const Color(0xFF14161C),
+  final colors = ColorScheme.fromSeed(seedColor: _navy, brightness: brightness)
+      .copyWith(
+        // On white, the icon's blue is too pale to read, so it's deepened.
+        primary: dark ? _sky : const Color(0xFF12688A),
+        onPrimary: dark ? _navy : Colors.white,
+        surface: dark ? const Color(0xFF15212C) : Colors.white,
+        onSurface: dark ? const Color(0xFFEEF3F7) : _navy,
         onSurfaceVariant: dark
-            ? const Color(0xFFAAB0BE)
-            : const Color(0xFF5B6070),
-        surfaceContainerLow: dark ? const Color(0xFF191C22) : Colors.white,
-        surfaceContainer: dark
-            ? const Color(0xFF191C22)
-            : const Color(0xFFF7F8FA),
+            ? const Color(0xFFA9B8C5)
+            : const Color(0xFF566675),
+        surfaceContainerLow: dark ? _navy : Colors.white,
+        surfaceContainer: dark ? _navy : const Color(0xFFF5F8FA),
         surfaceContainerHigh: dark
-            ? const Color(0xFF22262E)
-            : const Color(0xFFF0F1F5),
+            ? const Color(0xFF283B4C)
+            : const Color(0xFFEDF2F5),
         surfaceContainerHighest: dark
-            ? const Color(0xFF22262E)
-            : const Color(0xFFF0F1F5),
+            ? const Color(0xFF283B4C)
+            : const Color(0xFFEDF2F5),
         outlineVariant: dark
-            ? const Color(0xFF2E333D)
-            : const Color(0xFFE4E6EC),
+            ? const Color(0xFF34495C)
+            : const Color(0xFFDDE5EA),
         surfaceTint: Colors.transparent,
       );
   final base = ThemeData(colorScheme: colors, fontFamily: _font).textTheme;
@@ -82,6 +84,8 @@ ThemeData sluggrTheme(Brightness brightness) {
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
+        backgroundColor: _gold,
+        foregroundColor: _navy,
         minimumSize: buttonSize,
         textStyle: buttonText,
       ),
@@ -94,8 +98,8 @@ ThemeData sluggrTheme(Brightness brightness) {
       ),
     ),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
-      backgroundColor: colors.primary,
-      foregroundColor: colors.onPrimary,
+      backgroundColor: _gold,
+      foregroundColor: _navy,
       elevation: 2,
       shape: const StadiumBorder(),
     ),
@@ -128,11 +132,11 @@ const _lightTints = [
   Color(0xFFCFE5E6),
 ];
 const _darkTints = [
-  Color(0xFF26362A),
-  Color(0xFF3A3220),
-  Color(0xFF223042),
-  Color(0xFF3B2A27),
-  Color(0xFF1E3638),
+  Color(0xFF24423C),
+  Color(0xFF45412F),
+  Color(0xFF29435F),
+  Color(0xFF40374F),
+  Color(0xFF1D4752),
 ];
 
 /// The color behind a card's photo. Always the same one for a given card.

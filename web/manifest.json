@@ -4,7 +4,7 @@
     "start_url": ".",
     "display": "standalone",
     "background_color": "#FFFFFF",
-    "theme_color": "#1F3FD6",
+    "theme_color": "#213242",
     "description": "Identify baseball cards from a photo and track their prices.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,

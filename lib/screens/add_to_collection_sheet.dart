@@ -27,12 +27,15 @@ Future<void> addToCollection(
         _AddToCollectionSheet(cardId: cardId, initialGrade: grade),
   );
   if (added == null || !context.mounted) return;
+  // The card's page may be gone by the time View is tapped.
+  final router = GoRouter.of(context);
   ScaffoldMessenger.of(context).showSnackBar(
     SnackBar(
+      persist: false, // Having an action would keep it up until tapped.
       content: Text('Added to ${added.name}.'),
       action: SnackBarAction(
         label: 'View',
-        onPressed: () => context.push(collectionPath(added.id)),
+        onPressed: () => router.push(collectionPath(added.id)),
       ),
     ),
   );

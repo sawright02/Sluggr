@@ -82,6 +82,31 @@ void main() {
     expect(find.text('×2'), findsOneWidget);
   });
 
+  testWidgets('the added message goes away by itself, and works elsewhere', (
+    tester,
+  ) async {
+    auth = FakeAuthService(signedIn: FakeAuthService.user);
+    await repository.createCollection('Binder');
+    await start(tester, path: '/cards/${SampleCards.griffey1989}');
+    Future<void> add() async {
+      await tapText(tester, 'Add Raw to collection');
+      await tapText(tester, 'Add Raw');
+      expect(find.text('Added to Binder.'), findsOneWidget);
+    }
+
+    await add();
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.text('Added to Binder.'), findsNothing);
+
+    // View still works after leaving the card.
+    await add();
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    await tapText(tester, 'View');
+    expect(find.text('×2'), findsOneWidget);
+  });
+
   testWidgets('adds to an existing collection at the chosen grade', (
     tester,
   ) async {

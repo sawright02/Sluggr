@@ -18,6 +18,8 @@ abstract interface class CollectionRepository {
 
   Future<Collection> createCollection(String name);
 
+  Future<void> renameCollection(String collectionId, String name);
+
   Future<void> deleteCollection(String collectionId);
 
   /// Adds [quantity] copies, on top of any already there at that grade.
@@ -68,6 +70,10 @@ class SupabaseCollectionRepository implements CollectionRepository {
         .single();
     return Collection.fromJson(row);
   }
+
+  @override
+  Future<void> renameCollection(String collectionId, String name) =>
+      _db.from('collections').update({'name': name}).eq('id', collectionId);
 
   @override
   Future<void> deleteCollection(String collectionId) =>

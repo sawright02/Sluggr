@@ -201,6 +201,51 @@ void main() {
     expect(find.text('Typical asking price'), findsOneWidget);
   });
 
+  testWidgets('renames a collection', (tester) async {
+    auth = FakeAuthService(signedIn: FakeAuthService.user);
+    final binder = await repository.createCollection('Binder');
+    await start(tester, path: '/collections/${binder.id}');
+    Future<void> open() async {
+      await tester.tap(find.byTooltip('Collection options'));
+      await tester.pumpAndSettle();
+      await tapText(tester, 'Rename collection');
+    }
+
+    await open();
+    // Starts from the old name, all selected.
+    final field = tester.widget<TextField>(find.byType(TextField));
+    expect(field.controller!.selection.textInside('Binder'), 'Binder');
+    await tester.enterText(find.byType(TextField), '  ');
+    await tester.pump();
+    final save = find.widgetWithText(FilledButton, 'Save');
+    expect(tester.widget<FilledButton>(save).onPressed, isNull);
+
+    await tester.enterText(find.byType(TextField), ' Rookies ');
+    await tester.pump();
+    await tapText(tester, 'Save');
+    expect(find.text('Rookies'), findsOneWidget);
+    expect(find.text('Binder'), findsNothing);
+
+    // Cancelling, or failing to save, keeps the name.
+    await open();
+    await tester.enterText(find.byType(TextField), 'Other');
+    await tapText(tester, 'Cancel');
+    expect(find.text('Rookies'), findsOneWidget);
+    await open();
+    await tester.enterText(find.byType(TextField), 'Other');
+    await tester.pump();
+    repository.broken = true;
+    await tapText(tester, 'Save');
+    expect(find.textContaining('Couldn’t rename it.'), findsOneWidget);
+    expect(find.text('Rookies'), findsOneWidget);
+    repository.broken = false;
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.text('My collections'), findsOneWidget);
+    expect(find.text('Rookies'), findsOneWidget);
+  });
+
   testWidgets('deletes a collection after confirming', (tester) async {
     auth = FakeAuthService(signedIn: FakeAuthService.user);
     final binder = await repository.createCollection('Binder');

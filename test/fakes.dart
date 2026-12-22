@@ -125,6 +125,17 @@ class FakeCollectionRepository implements CollectionRepository {
   }
 
   @override
+  Future<void> renameCollection(String collectionId, String name) async {
+    _check();
+    final index = _collections.indexWhere((c) => c.id == collectionId);
+    _collections[index] = Collection(
+      id: collectionId,
+      userId: _collections[index].userId,
+      name: name,
+    );
+  }
+
+  @override
   Future<void> deleteCollection(String collectionId) async {
     _check();
     _collections.removeWhere((c) => c.id == collectionId);

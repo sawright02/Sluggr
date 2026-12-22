@@ -17,6 +17,24 @@ class CollectionScreen extends ConsumerWidget {
 
   final String collectionId;
 
+  Future<void> _rename(
+    BuildContext context,
+    WidgetRef ref,
+    String current,
+  ) async {
+    final name = await askCollectionName(context, current: current);
+    if (name == null || name == current || !context.mounted) return;
+    try {
+      await ref
+          .read(collectionRepositoryProvider)
+          .renameCollection(collectionId, name);
+    } catch (_) {
+      if (context.mounted) showFailure(context, 'Couldn’t rename it.');
+      return;
+    }
+    if (context.mounted) ref.invalidate(collectionsProvider);
+  }
+
   Future<void> _delete(
     BuildContext context,
     WidgetRef ref,
@@ -69,6 +87,10 @@ class CollectionScreen extends ConsumerWidget {
               tooltip: 'Collection options',
               icon: const Icon(Icons.more_horiz),
               itemBuilder: (_) => [
+                PopupMenuItem(
+                  onTap: () => _rename(context, ref, loaded.collection.name),
+                  child: const Text('Rename collection'),
+                ),
                 PopupMenuItem(
                   onTap: () => _delete(context, ref, loaded),
                   child: const Text('Delete collection'),

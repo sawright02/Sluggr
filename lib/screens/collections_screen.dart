@@ -152,23 +152,35 @@ class _Covers extends StatelessWidget {
   }
 }
 
-/// Asks for a new collection's name. Null if cancelled.
-Future<String?> askCollectionName(BuildContext context) {
+/// Asks for a new collection's name, or a new name for the one called
+/// [current]. Null if cancelled.
+Future<String?> askCollectionName(BuildContext context, {String? current}) {
   return showDialog<String>(
     context: context,
-    builder: (context) => const _NameDialog(),
+    builder: (context) => _NameDialog(current: current),
   );
 }
 
 class _NameDialog extends StatefulWidget {
-  const _NameDialog();
+  const _NameDialog({this.current});
+
+  final String? current;
 
   @override
   State<_NameDialog> createState() => _NameDialogState();
 }
 
 class _NameDialogState extends State<_NameDialog> {
-  final _name = TextEditingController();
+  late final _name = TextEditingController.fromValue(
+    // Selected, so typing replaces the old name.
+    TextEditingValue(
+      text: widget.current ?? '',
+      selection: TextSelection(
+        baseOffset: 0,
+        extentOffset: widget.current?.length ?? 0,
+      ),
+    ),
+  );
 
   @override
   void dispose() {
@@ -183,8 +195,9 @@ class _NameDialogState extends State<_NameDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final renaming = widget.current != null;
     return AlertDialog(
-      title: const Text('New collection'),
+      title: Text(renaming ? 'Rename collection' : 'New collection'),
       content: TextField(
         controller: _name,
         autofocus: true,
@@ -201,7 +214,7 @@ class _NameDialogState extends State<_NameDialog> {
           listenable: _name,
           builder: (context, _) => FilledButton(
             onPressed: _name.text.trim().isEmpty ? null : _save,
-            child: const Text('Create'),
+            child: Text(renaming ? 'Save' : 'Create'),
           ),
         ),
       ],

@@ -88,6 +88,50 @@ void main() {
     expect(find.text('1989 Upper Deck #1'), findsOneWidget);
   });
 
+  testWidgets('the keyboard closes on a tap or scroll outside the box', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(overrides: fakeBackend(), child: const SluggrApp()),
+    );
+    await tester.pumpAndSettle();
+    final box = find.byType(TextField);
+    bool keyboard() => tester.testTextInput.isVisible;
+
+    // Without typing anything.
+    await tester.tap(box);
+    await tester.pump();
+    expect(keyboard(), isTrue);
+    await tester.tap(find.textContaining('Search for a card'));
+    await tester.pump();
+    expect(keyboard(), isFalse);
+
+    // The clear button is part of the box, so typing can go on.
+    await tester.enterText(box, 'griffey');
+    await tester.pump();
+    await tester.tap(find.byTooltip('Clear search'));
+    await tester.pump();
+    expect(keyboard(), isTrue);
+
+    // What was typed stays when the results are scrolled.
+    await search(tester, 'griffey');
+    await tester.tap(box);
+    await tester.pump();
+    expect(keyboard(), isTrue);
+    await tester.drag(find.text('1 card for “griffey”'), const Offset(0, -50));
+    await tester.pumpAndSettle();
+    expect(keyboard(), isFalse);
+    expect(find.widgetWithText(TextField, 'griffey'), findsOneWidget);
+
+    // One tap both closes the keyboard and opens the card.
+    await tester.tap(box);
+    await tester.pump();
+    await tester.tap(find.text('Ken Griffey Jr.'));
+    await tester.pumpAndSettle();
+    expect(keyboard(), isFalse);
+    expect(find.text('Sample Raw listing 1'), findsOneWidget);
+  });
+
   testWidgets('says when nothing matches', (tester) async {
     await tester.pumpWidget(
       ProviderScope(overrides: fakeBackend(), child: const SluggrApp()),

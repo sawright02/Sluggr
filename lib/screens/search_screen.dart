@@ -67,6 +67,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 focusNode: _focus,
                 autocorrect: false,
                 textInputAction: TextInputAction.search,
+                // Phones leave the keyboard up otherwise, over the tab bar. A
+                // scroll starts with a touch, so it counts too.
+                onTapOutside: (_) => _focus.unfocus(),
                 decoration: InputDecoration(
                   hintText: 'Player, year, set or number',
                   prefixIcon: const Icon(Icons.search),

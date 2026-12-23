@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/card_catalog.dart';
 import '../data/providers.dart';
 import '../format.dart';
 import '../router.dart';
@@ -125,25 +126,28 @@ class _Results extends ConsumerWidget {
       );
     }
     return switch (ref.watch(cardSearchProvider(query))) {
-      AsyncValue(value: final entries?) when entries.isEmpty => PageMessage(
+      AsyncValue(value: SearchResults(cards: [])) => PageMessage(
         'No cards match “$query”. Try adding a year or set, as in '
         '“trout 2011 topps update”.',
       ),
-      AsyncValue(value: final entries?) => TileGrid(
-        header: Padding(
-          padding: const EdgeInsets.only(bottom: 14),
-          child: Text(
-            '${cardCountLabel(entries.length)} for “$query”',
-            style: Theme.of(context).textTheme.bodySmall,
+      AsyncValue(value: SearchResults(cards: final entries, :final close)) =>
+        TileGrid(
+          header: Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: Text(
+              close
+                  ? 'No exact match for “$query”. These come close.'
+                  : '${cardCountLabel(entries.length)} for “$query”',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+          itemCount: entries.length,
+          itemBuilder: (context, index, width) => CardTile(
+            entry: entries[index],
+            width: width,
+            onTap: () => context.go(foundCardPath(entries[index].card.id)),
           ),
         ),
-        itemCount: entries.length,
-        itemBuilder: (context, index, width) => CardTile(
-          entry: entries[index],
-          width: width,
-          onTap: () => context.go(foundCardPath(entries[index].card.id)),
-        ),
-      ),
       AsyncValue(hasError: true) => const PageMessage(
         'Search isn’t working right now. Try again shortly.',
       ),

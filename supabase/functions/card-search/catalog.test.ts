@@ -6,11 +6,14 @@ import {
   type AspectDistribution,
   type Item,
   bareSetName,
+  bestMatches,
   candidates,
   cleanNumber,
+  detailedCards,
   listedCard,
   matchesQuery,
   narrowerQueries,
+  normalizeQuery,
   sameCard,
   seasonYear,
 } from './catalog.ts';
@@ -136,27 +139,131 @@ test('matches query words, ignoring filler such as rookie', () => {
   assert.ok(!matchesQuery(trout, 'trout chrome'));
 });
 
-test('groups listings into cards that enough of them agree on', () => {
+test('groups listings by card, most listed first', () => {
   const items = [
+    // Only one listing says this, so it comes after better-supported cards.
+    item({ ...troutAspects, 'Card Number': 'US-1755' }),
     item(troutAspects),
     item({ ...troutAspects, 'Card Number': '#US-175' }),
     item({ ...troutAspects, Set: '2011 Topps Update Series' }),
     item({ ...troutAspects, 'Parallel/Variety': 'Gold' }),
     item({ ...troutAspects, 'Parallel/Variety': 'Gold' }),
-    // Only one listing says this, so it isn't believed.
-    item({ ...troutAspects, 'Card Number': 'US-1755' }),
-    // Another player turned up by the search.
-    item({ ...troutAspects, 'Player/Athlete': 'Bryce Harper', 'Card Number': 'US183' }),
-    item({ ...troutAspects, 'Player/Athlete': 'Bryce Harper', 'Card Number': 'US183' }),
   ];
-  const found = candidates(items, distributions, 'trout 2011 topps update');
   assert.deepEqual(
-    found.map((c) => [c.player, c.setName, c.number, c.variant, c.listings]),
+    candidates(detailedCards(items, distributions)).map((c) => [
+      c.setName,
+      c.number,
+      c.variant,
+      c.listings,
+    ]),
     [
-      ['Mike Trout', 'Topps Update', 'US175', null, 3],
-      ['Mike Trout', 'Topps Update', 'US175', 'Gold', 2],
+      ['Topps Update', 'US175', null, 3],
+      ['Topps Update', 'US175', 'Gold', 2],
+      ['Topps Update', 'US-1755', null, 1],
     ],
   );
+});
+
+// From the first live searches, on 2026-12-23.
+test('counts one card once, whatever sellers call its set', () => {
+  const listed = (setName: string, number: string, variant?: string) => ({
+    card: {
+      player: 'Josiah Hartshorn',
+      year: 2025,
+      setName,
+      number,
+      variant: variant ?? null,
+    },
+    imageUrl: null,
+  });
+  assert.deepEqual(
+    candidates([
+      listed('Bowman Chrome', 'BDC-21'),
+      listed('Bowman Draft', 'BDC-21', 'Chrome'),
+      listed('Bowman Draft', 'BDC21', 'Chrome'),
+      listed('Bowman Draft', 'BDC-21', 'Refractor'),
+      listed('Bowman Chrome', 'BDC-21', 'Chrome Refractor'),
+      // Too short to be one set's alone.
+      listed('Topps', '21'),
+      listed('Topps Chrome', '21'),
+    ]).map((c) => [c.setName, c.number, c.variant, c.listings]),
+    [
+      ['Bowman Draft', 'BDC-21', 'Chrome', 3],
+      ['Bowman Draft', 'BDC-21', 'Refractor', 2],
+      ['Topps', '21', null, 1],
+      ['Topps Chrome', '21', null, 1],
+    ],
+  );
+});
+
+test('tidies what sellers put in the wrong place', () => {
+  const read = (aspects: Record<string, string>, title?: string) =>
+    listedCard({ ...item({ ...troutAspects, ...aspects }), title });
+  assert.equal(read({ Set: '2011 Topps Pro Debut Baseball' })?.setName, 'Topps Pro Debut');
+  // Chrome is in the set's name, so it isn't a parallel.
+  assert.equal(
+    read({ Set: '2011 Topps Chrome', 'Parallel/Variety': 'Chrome' })?.variant,
+    null,
+  );
+  assert.equal(read({ 'Parallel/Variety': 'Chrome (Base)' })?.variant, 'Chrome');
+  assert.equal(read({ 'Parallel/Variety': 'Single' })?.variant, null);
+  // The year as the number, and more than one card.
+  assert.equal(read({ 'Card Number': '2011' }), null);
+  assert.equal(read({}, '2011 Topps Update Mike Trout US175 Lot of 3'), null);
+  assert.ok(read({}, '2011 Topps Update Mike Trout US175'));
+});
+
+test('counts Topps as Topps Series 1, if another listing says so', () => {
+  const listed = (setName: string, number = '27') => ({
+    card: { player: 'Mike Trout', year: 2022, setName, number, variant: null },
+    imageUrl: null,
+  });
+  assert.deepEqual(
+    candidates([
+      listed('Topps'),
+      listed('Topps Series 1'),
+      listed('Topps Chrome'),
+      listed('Topps', '500'),
+    ]).map((c) => [c.setName, c.number, c.listings]),
+    [
+      ['Topps Series 1', '27', 2],
+      ['Topps Chrome', '27', 1],
+      ['Topps', '500', 1],
+    ],
+  );
+});
+
+test('leaves grades out of searches', () => {
+  assert.equal(normalizeQuery('Trout PSA 10'), 'trout');
+  assert.equal(normalizeQuery('bgs 9.5 trout 2011 US175'), 'trout 2011 us175');
+  assert.equal(normalizeQuery('griffey 1989 PSA Gem Mint 10'), 'griffey 1989');
+  assert.equal(normalizeQuery('psa 1989 griffey'), '1989 griffey');
+  assert.equal(normalizeQuery('PSA 10'), '');
+});
+
+test('offers close matches only when nothing fits exactly', () => {
+  const trout = listedCard(item(troutAspects), distributions)!;
+  const griffey = {
+    player: 'Ken Griffey Jr.',
+    year: 1989,
+    setName: 'Upper Deck',
+    number: '1',
+    variant: null,
+  };
+  const search = (query: string) => {
+    const { matches, close } = bestMatches([trout, griffey], query, (c) => c);
+    return [matches.map((card) => card.player), close];
+  };
+  assert.deepEqual(search('trout 2011'), [['Mike Trout'], false]);
+  // Typos: a letter wrong, missing or extra, or two swapped.
+  assert.deepEqual(search('mike truot'), [['Mike Trout'], true]);
+  assert.deepEqual(search('grifey'), [['Ken Griffey Jr.'], true]);
+  assert.deepEqual(search('griffeyy 1989'), [['Ken Griffey Jr.'], true]);
+  // The wrong year or set, but the right player.
+  assert.deepEqual(search('trout 2012'), [['Mike Trout'], true]);
+  // Another player from the same set is not close.
+  assert.deepEqual(search('smithson 2011 topps update'), [[], false]);
+  assert.deepEqual(search('2012 topps'), [[], false]);
 });
 
 test('narrows a broad search to the sets listed most', () => {
@@ -166,7 +273,7 @@ test('narrows a broad search to the sets listed most', () => {
     'trout 2011 Topps',
   ]);
   // Enough cards already, a year already given, or no sets to try.
-  assert.deepEqual(narrowerQueries('trout', 5, distributions), []);
+  assert.deepEqual(narrowerQueries('trout', 20, distributions), []);
   assert.deepEqual(narrowerQueries('trout 2011', 0, distributions), []);
   assert.deepEqual(narrowerQueries('trout', 0, []), []);
 });

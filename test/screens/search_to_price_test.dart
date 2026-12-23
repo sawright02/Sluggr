@@ -36,11 +36,17 @@ class _SignInCatalog implements CardCatalog {
   bool get searchNeedsSignIn => true;
 
   @override
-  Future<List<CatalogEntry>> search(String query) async {
+  Future<SearchResults> search(String query) async {
     searches++;
     if (failures > 0) {
       failures--;
       throw Exception('eBay is down');
+    }
+    if (query == 'grifey') {
+      return SearchResults(
+        (await _sample.search('griffey')).cards,
+        close: true,
+      );
     }
     return _sample.search(query);
   }
@@ -147,6 +153,24 @@ void main() {
     );
     await search(tester, 'zzz');
     expect(find.textContaining('No cards match “zzz”.'), findsOneWidget);
+  });
+
+  testWidgets('says when cards only come close', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: fakeBackend(
+          catalog: _SignInCatalog(),
+          auth: FakeAuthService(signedIn: FakeAuthService.user),
+        ),
+        child: const SluggrApp(),
+      ),
+    );
+    await search(tester, 'grifey');
+    expect(
+      find.text('No exact match for “grifey”. These come close.'),
+      findsOneWidget,
+    );
+    expect(find.text('Ken Griffey Jr.'), findsOneWidget);
   });
 
   testWidgets('says when a card has no prices', (tester) async {

@@ -38,7 +38,7 @@ class _EbayCatalog implements CardCatalog {
   bool get searchNeedsSignIn => true;
 
   @override
-  Future<List<CatalogEntry>> search(String query) async {
+  Future<SearchResults> search(String query) async {
     searches.add(query);
     if (broken) throw Exception('eBay is down');
     return _sample.search(query);

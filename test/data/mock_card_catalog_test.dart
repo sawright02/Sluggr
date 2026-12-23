@@ -4,7 +4,7 @@ import 'package:sluggr/data/sample_cards.dart';
 
 void main() {
   Future<List<String>> search(String query) async => [
-    for (final entry in await const MockCardCatalog().search(query))
+    for (final entry in (await const MockCardCatalog().search(query)).cards)
       entry.card.id,
   ];
 

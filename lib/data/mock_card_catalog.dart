@@ -96,16 +96,16 @@ class MockCardCatalog implements CardCatalog {
   bool get searchNeedsSignIn => false;
 
   @override
-  Future<List<CatalogEntry>> search(String query) async {
+  Future<SearchResults> search(String query) async {
     final words = foldText(query).split(' ').where((w) => w.isNotEmpty);
-    if (words.isEmpty) return const [];
-    return [
+    if (words.isEmpty) return const SearchResults([]);
+    return SearchResults([
       for (final entry in _entries)
         if (words.every(
           foldText('${entry.card.player} ${entry.description}').contains,
         ))
           entry,
-    ];
+    ]);
   }
 
   @override

@@ -93,7 +93,7 @@ export function priceCents(
 }
 
 // Words that mark a parallel or other version of the base card.
-const notBaseCard = [
+export const notBaseCard = [
   'gold',
   'refractor',
   'parallel',
@@ -115,7 +115,7 @@ const notBaseCard = [
 ];
 // Words that mark more than one card, or not the original card: lots,
 // reprints, and later sets that reuse old designs such as Topps Project 2020.
-const notOneRealCard = [
+export const notOneRealCard = [
   'lot',
   'reprint',
   'custom',
@@ -132,9 +132,9 @@ const notOneRealCard = [
 
 // Signed copies are priced apart, and their grade is often the autograph's, as
 // in "Authentic PSA 10 Auto".
-const signedWords = ['auto', 'autograph', 'autographed', 'signed', 'signature'];
+export const signedWords = ['auto', 'autograph', 'autographed', 'signed', 'signature'];
 
-function hasPhrase(folded: string, phrase: string): boolean {
+export function hasPhrase(folded: string, phrase: string): boolean {
   return ` ${folded} `.includes(` ${phrase} `);
 }
 

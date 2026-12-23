@@ -1,10 +1,11 @@
 // Turns eBay listings into catalog cards. No Deno or network code here, so
 // Node can test it (see catalog.test.ts).
 
-import { fold } from '../ebay-listings/listings.ts';
+import { fold, hasPhrase, notOneRealCard } from '../ebay-listings/listings.ts';
 
 /** The parts of an eBay item, from getItems, that describe the card. */
 export type Item = {
+  title?: string;
   image?: { imageUrl?: string };
   localizedAspects?: { name: string; value: string }[];
 };
@@ -36,11 +37,24 @@ export type CardCandidate = ListedCard & {
   imageUrl: string | null;
 };
 
-/** How many listings must agree before a card is believed. */
-export const minListings = 2;
+/** One listing's card, and its photo. */
+export type Listed = { card: ListedCard; imageUrl: string | null };
 
 /** Query words that never narrow down a card. */
-const fillerWords = new Set(['rookie', 'rc', 'card', 'base', 'baseball']);
+const fillerWords = new Set([
+  'rookie',
+  'rc',
+  'card',
+  'cards',
+  'base',
+  'baseball',
+  'graded',
+  'ungraded',
+  'raw',
+  'gem',
+  'mint',
+  'slab',
+]);
 
 function aspect(item: Item, name: string): string | null {
   const value = item.localizedAspects
@@ -56,13 +70,13 @@ export function seasonYear(season: string | null): number | null {
 }
 
 /**
- * A set's name without its year, or a trailing "Series" that sellers add or
- * leave out: `2011 Topps Update Series` is `Topps Update`.
+ * A set's name without its year, or a trailing "Series" or "Baseball" that
+ * sellers add or leave out: `2011 Topps Update Series` is `Topps Update`.
  */
 export function bareSetName(name: string): string {
   return name
     .replace(/^\s*(18|19|20)\d\d(-\d\d)?\s+/, '')
-    .replace(/\s+series\s*$/i, '')
+    .replace(/(\s+(series|baseball))+\s*$/i, '')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -75,6 +89,13 @@ export function cleanNumber(number: string): string {
 /** For comparing numbers: `US-175`, `US 175` and `us175` are the same. */
 function numberKey(number: string): string {
   return number.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+/** Whether what a seller put as the parallel only means the base card. */
+export function isBase(parallel: string): boolean {
+  return /^\[?(base( set| card)?|rookie( card)?|rc|single|none|no|n\/a)\]?$/i.test(
+    parallel.trim(),
+  );
 }
 
 /** "MIKE TROUT" is "Mike Trout"; names already in mixed case stay. */
@@ -136,6 +157,9 @@ export function listedCard(
     return null;
   }
   if (aspect(item, 'Autographed') === 'Yes') return null;
+  // Lots, reprints and the like, which prices leave out too.
+  const title = fold(item.title ?? '');
+  if (notOneRealCard.some((word) => hasPhrase(title, word))) return null;
   // The catalog is baseball only for now.
   const sport = aspect(item, 'Sport');
   if (sport !== null && sport !== 'Baseball') return null;
@@ -147,97 +171,201 @@ export function listedCard(
   // One listing for several players, as in "Trout / Harper".
   if (/[,/&]| and /i.test(player)) return null;
 
-  const parallel = aspect(item, 'Parallel/Variety');
-  const variant =
-    parallel === null || /^\[?base\]?$/i.test(parallel)
-      ? null
-      : tidyCase(parallel);
-  return {
+  // The year typed as the number.
+  if (cleanNumber(number) === String(year)) return null;
+
+  const parallel = aspect(item, 'Parallel/Variety')
+    ?.replace(/\s*[([]base[)\]]\s*$/i, '');
+  const variant = !parallel || isBase(parallel) ? null : tidyCase(parallel);
+  return withoutRepeats({
     player: canonical(player, 'Player/Athlete', distributions, sameFolded),
     year,
     setName: bareSetName(canonical(set, 'Set', distributions, coversSet(year))),
     number: cleanNumber(number),
     variant,
-  };
+  });
 }
 
-function cardKey(card: ListedCard): string {
+/** Drops a parallel that is only a word of the set's, as in Topps Chrome. */
+export function withoutRepeats(card: ListedCard): ListedCard {
+  const repeats =
+    card.variant !== null && hasPhrase(fold(card.setName), fold(card.variant));
+  return repeats ? { ...card, variant: null } : card;
+}
+
+/**
+ * The same for the same card, however it is spelled. A number such as BDC-21
+ * belongs to one set, so what sellers call the set doesn't matter: Bowman
+ * Chrome, or Bowman Draft with a "Chrome" parallel. `27` could be from any.
+ */
+export function cardKey(card: ListedCard): string {
+  const number = numberKey(card.number);
+  const distinctive = number.length >= 4 && /[a-z]/.test(number);
+  const variant = fold(card.variant ?? '');
   return [
     fold(card.player),
     card.year,
-    fold(card.setName),
-    numberKey(card.number),
-    fold(card.variant ?? ''),
+    distinctive ? '' : fold(card.setName),
+    number,
+    distinctive
+      ? variant.split(' ').filter((word) => word !== 'chrome').join(' ')
+      : variant,
   ].join('|');
+}
+
+/** The words of [query] that say something about a card. */
+function meaningfulWords(query: string): string[] {
+  return fold(query)
+    .split(' ')
+    .filter((word) => word && !fillerWords.has(word));
+}
+
+function cardWords(card: ListedCard): string[] {
+  return [
+    ...fold(
+      [card.player, card.year, card.setName, card.number, card.variant ?? '']
+        .join(' '),
+    ).split(' '),
+    numberKey(card.number),
+  ];
 }
 
 /** Whether every meaningful word of [query] describes [card]. */
 export function matchesQuery(card: ListedCard, query: string): boolean {
-  const text = ` ${fold(
-    [card.player, card.year, card.setName, card.number, card.variant ?? ''].join(
-      ' ',
-    ),
-  )} ${numberKey(card.number)} `;
-  return fold(query)
-    .split(' ')
-    .filter((word) => word && !fillerWords.has(word))
-    .every((word) => text.includes(` ${word} `));
+  const words = new Set(cardWords(card));
+  return meaningfulWords(query).every((word) => words.has(word));
+}
+
+/** Whether one letter added, dropped or changed, or two swapped, makes [b]. */
+function nearlySame(a: string, b: string): boolean {
+  if (a === b) return true;
+  // Short words and numbers are too easily something else.
+  if (a.length < 4 || b.length < 4 || /[0-9]/.test(a + b)) return false;
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  const [restA, restB] = [a.slice(i), b.slice(i)];
+  return (
+    restA.slice(1) === restB.slice(1) ||
+    restA.slice(1) === restB ||
+    restA === restB.slice(1) ||
+    (restA[0] === restB[1] &&
+      restA[1] === restB[0] &&
+      restA.slice(2) === restB.slice(2))
+  );
 }
 
 /**
- * The cards that at least [minListings] listings agree on and that fit
- * [query], most listed first. Each card takes the spelling of its number
- * that most of its listings use.
+ * How well [card] fits [query] when nothing fits exactly: the share of its
+ * words that describe the card, allowing for typos. Zero if under half do, or
+ * if some don't and none is the player's name, since the card then has little
+ * to do with the query.
  */
-export function candidates(
-  items: Item[],
-  distributions: AspectDistribution[],
-  query: string,
-): CardCandidate[] {
-  const groups = new Map<
-    string,
-    { card: ListedCard; numbers: string[]; imageUrl: string | null }
-  >();
-  for (const item of items) {
-    const card = listedCard(item, distributions);
-    if (!card) continue;
-    const key = cardKey(card);
-    const group = groups.get(key) ?? { card, numbers: [], imageUrl: null };
-    group.numbers.push(card.number);
-    group.imageUrl ??= item.image?.imageUrl ?? null;
-    groups.set(key, group);
-  }
-  const found: CardCandidate[] = [];
-  for (const { card, numbers, imageUrl } of groups.values()) {
-    if (numbers.length < minListings) continue;
-    if (!matchesQuery(card, query)) continue;
-    found.push({
-      ...card,
-      number: mostCommon(numbers),
-      listings: numbers.length,
-      imageUrl,
-    });
-  }
-  return found.sort((a, b) => b.listings - a.listings);
+export function closeness(card: ListedCard, query: string): number {
+  const words = meaningfulWords(query);
+  if (words.length === 0) return 0;
+  const describes = (text: string[]) => (word: string) =>
+    text.some((other) => nearlySame(word, other));
+  const fitting = words.filter(describes(cardWords(card))).length;
+  const named = words.some(describes(fold(card.player).split(' ')));
+  if (fitting < words.length && !named) return 0;
+  const share = fitting / words.length;
+  return share < 0.5 ? 0 : share;
 }
 
-function mostCommon(values: string[]): string {
-  const counts = new Map<string, number>();
-  for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
-  return [...counts.entries()].sort((a, b) => b[1] - a[1])[0][0];
+/** Cards that fit [query] exactly or, only if none do, those that come close. */
+export function bestMatches<T>(
+  all: T[],
+  query: string,
+  cardOf: (value: T) => ListedCard,
+): { matches: T[]; close: boolean } {
+  const exact = all.filter((value) => matchesQuery(cardOf(value), query));
+  if (exact.length > 0) return { matches: exact, close: false };
+  const near = all
+    .map((value) => ({ value, score: closeness(cardOf(value), query) }))
+    .filter(({ score }) => score > 0)
+    .sort((a, b) => b.score - a.score);
+  return { matches: near.map(({ value }) => value), close: near.length > 0 };
+}
+
+/** What each listing with enough of its details filled in says it is. */
+export function detailedCards(
+  items: Item[],
+  distributions: AspectDistribution[],
+): Listed[] {
+  return items.flatMap((item) => {
+    const card = listedCard(item, distributions);
+    return card ? [{ card, imageUrl: item.image?.imageUrl ?? null }] : [];
+  });
+}
+
+/** Set names without the series, which sellers often leave out. */
+function withoutSeries(setName: string): string {
+  return setName.replace(/\s+series\s+(1|2|one|two)$/i, '');
+}
+
+/**
+ * The cards listed, most listed first. Each takes the spelling that most of
+ * its listings use.
+ */
+export function candidates(listed: Listed[]): CardCandidate[] {
+  // `Topps` #27 is the `Topps Series 1` #27 that others are more exact about.
+  const fuller = new Map<string, string>();
+  for (const { card } of listed) {
+    const short = withoutSeries(card.setName);
+    if (short !== card.setName) {
+      fuller.set(cardKey({ ...card, setName: short }), card.setName);
+    }
+  }
+  const groups = new Map<
+    string,
+    { cards: ListedCard[]; imageUrl: string | null }
+  >();
+  for (const { card: read, imageUrl } of listed) {
+    const setName = fuller.get(cardKey(read)) ?? read.setName;
+    const card = { ...read, setName };
+    const key = cardKey(card);
+    const group = groups.get(key) ?? { cards: [], imageUrl: null };
+    group.cards.push(card);
+    group.imageUrl ??= imageUrl;
+    groups.set(key, group);
+  }
+  return [...groups.values()]
+    .map(({ cards, imageUrl }) => ({
+      ...mostCommon(cards),
+      listings: cards.length,
+      imageUrl,
+    }))
+    .sort((a, b) => b.listings - a.listings);
+}
+
+/** The set and parallel named together most, with the number typed most. */
+function mostCommon(cards: ListedCard[]): ListedCard {
+  const best = <T>(values: T[], keyOf: (value: T) => string): T => {
+    const counts = new Map<string, number>();
+    for (const value of values) {
+      counts.set(keyOf(value), (counts.get(keyOf(value)) ?? 0) + 1);
+    }
+    return values.reduce((a, b) =>
+      counts.get(keyOf(b))! > counts.get(keyOf(a))! ? b : a,
+    );
+  };
+  const card = best(cards, (c) => `${fold(c.setName)}|${fold(c.variant ?? '')}`);
+  const { number } = best(cards, (c) => c.number);
+  return { ...card, number };
 }
 
 /** A search that finds fewer cards than this may be too broad. */
-const fewCards = 5;
+const fewCards = 20;
 
 /** Sets looked inside for a broad search. */
-const setsToTry = 3;
+const setsToTry = 5;
 
 /**
  * Narrower searches to try when [query] is broad, as with a player's name
- * alone: its listings are then nearly all different cards, so few agree. Each
- * adds one of the sets listed most. None if enough was [found] or the query
- * already names a year.
+ * alone, whose listings may be thousands of different cards. Each adds one of
+ * the sets listed most. None if enough was [found] or the query already names
+ * a year.
  */
 export function narrowerQueries(
   query: string,
@@ -255,9 +383,16 @@ export function narrowerQueries(
     .map((set) => `${query} ${set.localizedAspectValue}`);
 }
 
-/** Lowercase and single-spaced, for caching searches. */
+// "PSA 10", "BGS 9.5", "PSA gem mint 10", "SGC".
+const gradeWords =
+  /\b(psa|bgs|beckett|sgc|cgc)\b(\s+(gem|mint|mt|nm|pristine)\b)*(\s+(10|[1-9](\.5)?)(?![\d.]))?/g;
+
+/**
+ * Lowercase and single-spaced, for caching searches. Leaves out grades, which
+ * a card's page has prices for: they don't say which card it is.
+ */
 export function normalizeQuery(query: string): string {
-  return fold(query);
+  return fold(query).replace(gradeWords, ' ').replace(/\s+/g, ' ').trim();
 }
 
 /** Whether two cards are the same despite spelling, for reusing rows. */

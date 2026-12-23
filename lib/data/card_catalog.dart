@@ -13,13 +13,23 @@ class CatalogEntry {
       ['${card.year} ${set.name} #${card.number}', ?card.variant].join(' ');
 }
 
+/// What a search found.
+class SearchResults {
+  const SearchResults(this.cards, {this.close = false});
+
+  final List<CatalogEntry> cards;
+
+  /// Whether nothing fits every word, and [cards] only come close.
+  final bool close;
+}
+
 abstract interface class CardCatalog {
   /// Whether [search] needs a signed-in user.
   bool get searchNeedsSignIn;
 
-  /// Cards matching every word in [query], in any order. Empty if [query] is
-  /// blank.
-  Future<List<CatalogEntry>> search(String query);
+  /// Cards matching every word in [query], in any order, or that come close if
+  /// none do. Empty if [query] is blank.
+  Future<SearchResults> search(String query);
 
   /// Cards that could be the one [photoText] was read from, best match first.
   Future<List<CatalogEntry>> identify(String photoText);

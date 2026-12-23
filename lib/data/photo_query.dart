@@ -49,7 +49,7 @@ Future<PhotoSearch?> searchFromPhoto(
   final queries = photoQueries(photoText);
   if (queries.isEmpty) return null;
   for (final query in queries) {
-    final found = rankMatches(photoText, await catalog.search(query));
+    final found = rankMatches(photoText, (await catalog.search(query)).cards);
     final matches = [
       for (final entry in found)
         if (!except.contains(entry.card.id)) entry,

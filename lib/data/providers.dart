@@ -29,7 +29,7 @@ final cardPhotoReaderProvider = Provider<CardPhotoReader>(
 );
 
 final cardSearchProvider = FutureProvider.autoDispose
-    .family<List<CatalogEntry>, String>(
+    .family<SearchResults, String>(
       (ref, query) => ref.watch(cardCatalogProvider).search(query),
     );
 

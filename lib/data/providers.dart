@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 
 import '../models/active_listing.dart';
-import '../models/asking_price.dart';
+import '../models/card_price.dart';
 import '../models/collection.dart';
 import '../models/grade.dart';
 import '../models/value_history.dart';
@@ -50,6 +50,7 @@ enum ListingsStatus {
 class CardPrices {
   const CardPrices({
     required this.asking,
+    this.sold = const [],
     this.listings = const [],
     this.listingsStatus = ListingsStatus.loaded,
   });
@@ -57,13 +58,16 @@ class CardPrices {
   /// Typical asking prices, newest first.
   final List<AskingPrice> asking;
 
+  /// Typical sold prices, newest first. Empty if the latest is out of date.
+  final List<SoldPrice> sold;
+
   /// Empty unless [listingsStatus] is [ListingsStatus.loaded].
   final List<ActiveListing> listings;
   final ListingsStatus listingsStatus;
 }
 
-/// A card's prices. Fails only if the saved asking prices do; listings fail on
-/// their own.
+/// A card's prices. Fails only if the saved prices do; listings fail on their
+/// own.
 final cardPricesProvider = FutureProvider.autoDispose
     .family<CardPrices, String>((ref, cardId) async {
       final source = ref.watch(pricingProvider);
@@ -82,13 +86,17 @@ final cardPricesProvider = FutureProvider.autoDispose
 
       // Listings first, since fetching them saves today's asking prices.
       final (listed, status) = await listings();
-      final asking = await source.askingPrices(cardId);
+      final (asking, sold) = await (
+        source.askingPrices(cardId),
+        ref.watch(_currentSoldProvider(cardId).future),
+      ).wait;
       // A list this card was opened from may be showing an older price.
       if (status == ListingsStatus.loaded && ref.mounted) {
         ref.invalidate(savedPriceProvider(cardId));
       }
       return CardPrices(
         asking: asking,
+        sold: sold,
         listings: listed,
         listingsStatus: status,
       );
@@ -145,25 +153,57 @@ final _currentAskingProvider = FutureProvider.autoDispose
       }
     });
 
-/// What one copy of a card at a grade typically lists for: its latest asking
-/// price at that grade, or null if it has none.
-final cardValueProvider = FutureProvider.autoDispose
-    .family<AskingPrice?, (String cardId, Grade grade)>((ref, key) async {
-      final (cardId, grade) = key;
-      final prices = await ref.watch(_currentAskingProvider(cardId).future);
-      return prices.where((p) => p.grade == grade).firstOrNull;
+/// A card's sold prices, newest first, at the grades where the latest is recent
+/// enough to go by.
+final _currentSoldProvider = FutureProvider.autoDispose
+    .family<List<SoldPrice>, String>((ref, cardId) async {
+      final saved = await ref.watch(pricingProvider).soldPrices(cardId);
+      final now = DateTime.now();
+      final current = {
+        for (final price in saved)
+          if (price.isCurrent(now)) price.grade,
+      };
+      return saved.where((p) => current.contains(p.grade)).toList();
     });
 
+/// A card's prices at a grade, newest first: sold prices if it has any, or else
+/// asking prices. Never both, since going from one to the other would look like
+/// a change in value.
+final _gradePricesProvider = FutureProvider.autoDispose
+    .family<List<CardPrice>, (String cardId, Grade grade)>((ref, key) async {
+      final (cardId, grade) = key;
+      final sold = await ref.watch(_currentSoldProvider(cardId).future);
+      final atGrade = sold.where((p) => p.grade == grade).toList();
+      if (atGrade.isNotEmpty) return atGrade;
+      final asking = await ref.watch(_currentAskingProvider(cardId).future);
+      return asking.where((p) => p.grade == grade).toList();
+    });
+
+/// What one copy of a card at a grade is worth: what it typically sells for, or
+/// else lists for, or null if it has no price at that grade.
+final cardValueProvider = FutureProvider.autoDispose
+    .family<CardPrice?, (String cardId, Grade grade)>(
+      (ref, key) async =>
+          (await ref.watch(_gradePricesProvider(key).future)).firstOrNull,
+    );
+
 /// The price to list a card with before it is opened: the last one saved, for a
-/// raw copy if there is one, or else the grade with the most listings. Null if
-/// none is saved. Never calls eBay.
+/// raw copy if there is one, or else the grade with the most listings, and what
+/// it sold for at that grade if known. Null if none is saved. Never calls eBay.
 final savedPriceProvider = FutureProvider.autoDispose
-    .family<AskingPrice?, String>((ref, cardId) async {
-      final saved = await ref.watch(pricingProvider).askingPrices(cardId);
+    .family<CardPrice?, String>((ref, cardId) async {
+      final (sold, saved) = await (
+        ref.watch(_currentSoldProvider(cardId).future),
+        ref.watch(pricingProvider).askingPrices(cardId),
+      ).wait;
       final latest = saved.where((p) => p.date == saved.first.date).toList()
         ..sort((a, b) => b.listings.compareTo(a.listings));
-      return latest.where((p) => p.grade.isRaw).firstOrNull ??
-          latest.firstOrNull;
+      final asking =
+          latest.where((p) => p.grade.isRaw).firstOrNull ?? latest.firstOrNull;
+      return sold.where((p) => p.grade.isRaw).firstOrNull ??
+          sold.where((p) => p.grade == asking?.grade).firstOrNull ??
+          asking ??
+          sold.firstOrNull;
     });
 
 class ValuedItem {
@@ -175,7 +215,7 @@ class ValuedItem {
   final CatalogEntry? entry;
 
   /// Null if there is no price for the card at this grade.
-  final AskingPrice? price;
+  final CardPrice? price;
 
   int? get unitCents => price?.priceCents;
 
@@ -198,7 +238,23 @@ class CardsValue {
       .where((item) => item.price == null)
       .fold(0, (sum, item) => sum + item.item.quantity);
 
-  /// Copies whose price rests on very few listings, counted in [totalCents].
+  /// Copies counted at an asking price, having no sold price.
+  int get askingCount => items
+      .where((item) => item.price is AskingPrice)
+      .fold(0, (sum, item) => sum + item.item.quantity);
+
+  /// What [totalCents] is made of, to follow a count of cards.
+  String get basis {
+    final asking = askingCount;
+    if (asking == cardCount - unpricedCount) {
+      return 'at typical eBay asking prices';
+    }
+    return asking == 0
+        ? 'at typical sold prices'
+        : 'at typical sold prices, or asking prices for $asking';
+  }
+
+  /// Copies whose price rests on very few sales or listings, counted in [totalCents].
   int get roughCount => items
       .where((item) => item.price?.isRough ?? false)
       .fold(0, (sum, item) => sum + item.item.quantity);
@@ -260,13 +316,8 @@ final valueHistoryProvider = FutureProvider.autoDispose<List<ValuePoint>>((
       for (final ValuedItem(:item, :price) in cards.items)
         if (price != null)
           ref
-              .watch(_currentAskingProvider(item.cardId).future)
-              .then(
-                (prices) => (
-                  quantity: item.quantity,
-                  prices: prices.where((p) => p.grade == item.grade).toList(),
-                ),
-              ),
+              .watch(_gradePricesProvider((item.cardId, item.grade)).future)
+              .then((prices) => (quantity: item.quantity, prices: prices)),
     ]),
   );
 });

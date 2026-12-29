@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../data/card_catalog.dart';
 import '../data/providers.dart';
 import '../format.dart';
+import '../models/card_price.dart';
 import '../models/grade.dart';
 import '../router.dart';
 import '../theme.dart';
@@ -64,8 +65,10 @@ class _CardPricesState extends ConsumerState<_CardPrices> {
   @override
   Widget build(BuildContext context) {
     final ThemeData(textTheme: text, colorScheme: colors) = Theme.of(context);
-    final CardPrices(:listings, :asking, :listingsStatus) = widget.prices;
+    final CardPrices(:listings, :asking, :sold, :listingsStatus) =
+        widget.prices;
     final grades = {
+      for (final price in sold) price.grade,
       for (final price in asking) price.grade,
       for (final listing in listings) listing.grade,
     }.toList()..sort(_compareGrades);
@@ -73,6 +76,9 @@ class _CardPricesState extends ConsumerState<_CardPrices> {
     final gradeListings = listings.where((l) => l.grade == grade).toList()
       ..sort((a, b) => a.priceCents.compareTo(b.priceCents));
     final gradeAsking = asking.where((p) => p.grade == grade).toList();
+    final gradeSold = sold.where((p) => p.grade == grade).toList();
+    final latestSold = gradeSold.firstOrNull;
+    final latestAsking = gradeAsking.firstOrNull;
 
     final details = [
       Text(widget.entry.card.player, style: text.headlineMedium),
@@ -98,32 +104,32 @@ class _CardPricesState extends ConsumerState<_CardPrices> {
           onPicked: (picked) => setState(() => _picked = picked),
         ),
         const SizedBox(height: 20),
-        if (gradeAsking.firstOrNull case final latest?) ...[
-          Text('Typical asking price', style: text.bodySmall),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  formatCents(latest.priceCents),
-                  style: text.displaySmall,
-                ),
-              ),
-              if (gradeAsking.length > 1)
-                PriceTrend(
-                  points: [
-                    for (final price in gradeAsking)
-                      (date: price.date, cents: price.priceCents),
-                  ],
-                  label: 'Asking price was',
-                ),
-            ],
+        if (latestSold != null) ...[
+          _TypicalPrice(
+            title: 'Typical sold price',
+            prices: gradeSold,
+            trendLabel: 'Sold price was',
+            note:
+                '${_basis(latestSold)} since ${formatDate(latestSold.since)}, '
+                'on eBay and other marketplaces.',
           ),
-          const SizedBox(height: 4),
-          Text(
-            '${latest.listings == 1 ? 'From 1 eBay listing' : 'Middle price of ${latest.listings} eBay listings'}'
-            ' · ${formatDate(latest.date)}. '
-            'Cards usually sell for less than they list for.',
-            style: text.bodySmall,
+          if (latestAsking != null) ...[
+            const SizedBox(height: 12),
+            Text(
+              'Typical asking price: ${formatCents(latestAsking.priceCents)}, '
+              'from ${latestAsking.countLabel}',
+              style: text.bodyMedium,
+            ),
+          ],
+          const SizedBox(height: 28),
+        ] else if (latestAsking != null) ...[
+          _TypicalPrice(
+            title: 'Typical asking price',
+            prices: gradeAsking,
+            trendLabel: 'Asking price was',
+            note:
+                '${_basis(latestAsking)} · ${formatDate(latestAsking.date)}. '
+                'Cards usually sell for less than they list for.',
           ),
           const SizedBox(height: 28),
         ],
@@ -150,6 +156,19 @@ class _CardPricesState extends ConsumerState<_CardPrices> {
             ),
         ],
         const SizedBox(height: 28),
+        if (gradeSold.isNotEmpty) ...[
+          Text('Sold price history', style: text.titleLarge),
+          const SizedBox(height: 4),
+          Text(
+            'The typical sold price, worked out each day from sales in the '
+            'last 90 days.',
+            style: text.bodySmall,
+          ),
+          const SizedBox(height: 8),
+          for (final price in gradeSold)
+            _PriceRow(label: formatDate(price.date), cents: price.priceCents),
+          const SizedBox(height: 28),
+        ],
         Text('Asking price history', style: text.titleLarge),
         const SizedBox(height: 4),
         Text(
@@ -250,10 +269,63 @@ class _CardPricesState extends ConsumerState<_CardPrices> {
     );
   }
 
+  static String _basis(CardPrice price) => price.count == 1
+      ? 'From ${price.countLabel}'
+      : 'Middle price of ${price.countLabel}';
+
   /// Raw first, then by grader, highest score first.
   static int _compareGrades(Grade a, Grade b) {
     final byGrader = (a.grader?.index ?? -1).compareTo(b.grader?.index ?? -1);
     return byGrader != 0 ? byGrader : (b.score ?? 0).compareTo(a.score ?? 0);
+  }
+}
+
+/// The latest price in large type, with how it has moved. [prices] are newest
+/// first, and there must be at least one.
+class _TypicalPrice extends StatelessWidget {
+  const _TypicalPrice({
+    required this.title,
+    required this.prices,
+    required this.trendLabel,
+    required this.note,
+  });
+
+  final String title;
+  final List<CardPrice> prices;
+  final String trendLabel;
+
+  /// What the price is based on.
+  final String note;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: text.bodySmall),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                formatCents(prices.first.priceCents),
+                style: text.displaySmall,
+              ),
+            ),
+            if (prices.length > 1)
+              PriceTrend(
+                points: [
+                  for (final price in prices)
+                    (date: price.date, cents: price.priceCents),
+                ],
+                label: trendLabel,
+              ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(note, style: text.bodySmall),
+      ],
+    );
   }
 }
 

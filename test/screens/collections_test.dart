@@ -1,5 +1,8 @@
+import 'package:sluggr/data/mock_pricing_provider.dart';
+import 'package:sluggr/data/pricing_provider.dart';
 import 'package:sluggr/data/sample_cards.dart';
 import 'package:sluggr/main.dart';
+import 'package:sluggr/models/card_price.dart';
 import 'package:sluggr/models/grade.dart';
 import 'package:sluggr/router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,13 +16,21 @@ void main() {
   late FakeCollectionRepository repository;
   late ProviderContainer container;
 
-  Future<void> start(WidgetTester tester, {String path = '/'}) async {
+  Future<void> start(
+    WidgetTester tester, {
+    String path = '/',
+    PricingProvider? pricing,
+  }) async {
     tester.view.physicalSize = const Size(800, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     container = ProviderContainer(
       retry: (count, error) => null,
-      overrides: fakeBackend(auth: auth, collections: repository),
+      overrides: fakeBackend(
+        auth: auth,
+        collections: repository,
+        pricing: pricing,
+      ),
     );
     addTearDown(container.dispose);
     await tester.pumpWidget(
@@ -156,7 +167,7 @@ void main() {
     expect(find.text('No price'), findsOneWidget);
 
     await tapText(tester, 'Ken Griffey Jr.');
-    expect(find.text(r'$50.00 each'), findsOneWidget);
+    expect(find.text(r'$50.00 each, typical asking price'), findsOneWidget);
     await tester.tap(find.byTooltip('Add one'));
     await tester.pumpAndSettle();
     expect(find.text(r'$1,050.00'), findsOneWidget);
@@ -189,16 +200,75 @@ void main() {
     // Still counted: 2 × $200 + $150.
     expect(find.text(r'$550.00'), findsOneWidget);
     expect(
-      find.text('2 cards with a rough price, from only 1 or 2 listings.'),
+      find.text(
+        '2 cards with a rough price, from only 1 or 2 sales or listings.',
+      ),
       findsOneWidget,
     );
-    expect(find.text('BGS 9.5 · rough price'), findsOneWidget);
+    expect(find.text('BGS 9.5 · asking · rough price'), findsOneWidget);
     expect(find.textContaining('· rough price'), findsOneWidget);
 
     await tapText(tester, 'Ken Griffey Jr.');
     expect(find.text('Rough price: from only 1 eBay listing'), findsOne);
     await tapText(tester, 'See prices');
     expect(find.text('Typical asking price'), findsOneWidget);
+  });
+
+  testWidgets('counts sold prices first, then asking prices', (tester) async {
+    auth = FakeAuthService(signedIn: FakeAuthService.user);
+    final binder = await repository.createCollection('Binder');
+    for (final card in [SampleCards.griffey1989, SampleCards.jeter1993]) {
+      await repository.addCard(
+        collectionId: binder.id,
+        cardId: card,
+        grade: Grade.raw,
+        quantity: 1,
+      );
+    }
+    final now = DateTime.now().toUtc();
+    await start(
+      tester,
+      path: '/collections/${binder.id}',
+      pricing: MockPricingProvider(
+        sold: [
+          SoldPrice(
+            cardId: SampleCards.griffey1989,
+            grade: Grade.raw,
+            priceCents: 3100,
+            sales: 14,
+            since: DateTime(2026, 11, 3),
+            date: DateTime(now.year, now.month, now.day),
+          ),
+        ],
+      ),
+    );
+
+    // $31 sold and $150 asking.
+    expect(find.text(r'$181.00'), findsOneWidget);
+    expect(
+      find.textContaining(
+        '2 cards, at typical sold prices, or asking prices for 1.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Raw · sold'), findsOneWidget);
+    expect(find.text('Raw · asking'), findsOneWidget);
+
+    await tapText(tester, 'Ken Griffey Jr.');
+    expect(find.text(r'$31.00 each, typical sold price'), findsOneWidget);
+    await tapText(tester, 'See prices');
+    expect(find.text('Typical sold price'), findsOneWidget);
+    expect(
+      find.text(
+        'Middle price of 14 sales since Nov 3, 2026, '
+        'on eBay and other marketplaces.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text(r'Typical asking price: $50.00, from 3 eBay listings'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('renames a collection', (tester) async {

@@ -3,7 +3,7 @@ import 'package:sluggr/data/pricing_provider.dart';
 import 'package:sluggr/data/sample_cards.dart';
 import 'package:sluggr/main.dart';
 import 'package:sluggr/models/active_listing.dart';
-import 'package:sluggr/models/asking_price.dart';
+import 'package:sluggr/models/card_price.dart';
 import 'package:sluggr/models/grade.dart';
 import 'package:sluggr/router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -33,6 +33,9 @@ class _LivePricing implements PricingProvider {
   @override
   Future<List<AskingPrice>> askingPrices(String cardId) =>
       const MockPricingProvider().askingPrices(cardId);
+
+  @override
+  Future<List<SoldPrice>> soldPrices(String cardId) async => const [];
 }
 
 void main() {

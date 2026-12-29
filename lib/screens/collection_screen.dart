@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/providers.dart';
 import '../format.dart';
+import '../models/card_price.dart';
 import '../router.dart';
 import 'app_scaffold.dart';
 import 'card_image.dart';
@@ -143,8 +144,8 @@ class _Items extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              '${cardCountLabel(value.cardCount)}, at typical eBay asking '
-              'prices. Cards usually sell for less.',
+              '${cardCountLabel(value.cardCount)}, ${value.basis}.'
+              '${value.askingCount > 0 ? ' Cards usually sell for less than they list for.' : ''}',
               style: text.bodySmall,
             ),
             if (value.unpricedCount > 0)
@@ -156,7 +157,7 @@ class _Items extends StatelessWidget {
             if (value.roughCount > 0)
               Text(
                 '${cardCountLabel(value.roughCount)} with a rough price, '
-                'from only 1 or 2 listings.',
+                'from only 1 or 2 sales or listings.',
                 style: text.bodySmall,
               ),
             if (items.isEmpty) ...[
@@ -256,9 +257,12 @@ class _ItemTile extends StatelessWidget {
             ),
           ),
           Text(
-            valued.price?.isRough ?? false
-                ? '${item.grade.label} · rough price'
-                : item.grade.label,
+            [
+              item.grade.label,
+              if (valued.price is SoldPrice) 'sold',
+              if (valued.price is AskingPrice) 'asking',
+              if (valued.price?.isRough ?? false) 'rough price',
+            ].join(' · '),
             style: text.bodySmall,
           ),
         ],
@@ -371,13 +375,13 @@ class _ItemSheet extends ConsumerWidget {
                       Text(
                         valued.unitCents == null
                             ? 'No price for this grade yet'
-                            : '${formatCents(valued.unitCents!)} each',
+                            : '${formatCents(valued.unitCents!)} each, '
+                                  '${price is SoldPrice ? 'typical sold price' : 'typical asking price'}',
                         style: text.titleMedium,
                       ),
                       if (price != null && price.isRough)
                         Text(
-                          'Rough price: from only ${price.listings} eBay '
-                          '${price.listings == 1 ? 'listing' : 'listings'}',
+                          'Rough price: from only ${price.countLabel}',
                           style: text.bodySmall,
                         ),
                     ],

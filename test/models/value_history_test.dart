@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sluggr/models/asking_price.dart';
+import 'package:sluggr/models/card_price.dart';
 import 'package:sluggr/models/grade.dart';
 import 'package:sluggr/models/value_history.dart';
 

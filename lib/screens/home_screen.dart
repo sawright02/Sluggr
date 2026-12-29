@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/providers.dart';
 import '../format.dart';
+import '../models/card_price.dart';
 import '../router.dart';
 import '../theme.dart';
 import 'app_scaffold.dart';
@@ -147,8 +148,7 @@ class _Total extends ConsumerWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '${cardCountLabel(cards.cardCount)}, at typical eBay asking '
-                  'prices',
+                  '${cardCountLabel(cards.cardCount)}, ${cards.basis}',
                   style: text.bodySmall,
                 ),
                 if (cards.unpricedCount > 0)
@@ -197,6 +197,8 @@ class _CardRow extends StatelessWidget {
                       item.quantity > 1
                           ? '${item.grade.label} ×${item.quantity}'
                           : item.grade.label,
+                      if (price is SoldPrice) 'sold',
+                      if (price is AskingPrice) 'asking',
                       if (price?.isRough ?? false) 'rough price',
                     ].join(' · '),
                     style: text.bodySmall,

@@ -71,7 +71,7 @@ const commonVariants = [
  * Words from the names of sets. One the title has but the set found lacks
  * means the card is from some other set, as "Chrome" does for Topps.
  */
-const setWords = [
+export const setWords = [
   'allen',
   'best',
   'bowman',
@@ -112,7 +112,7 @@ const setWords = [
 ];
 
 /** Words for parallels, beyond those listings.ts already watches for. */
-const variantWords = [
+export const variantWords = [
   ...notBaseCard,
   'aqua',
   'atomic',
@@ -152,7 +152,7 @@ const notOneCard = [
 ];
 
 /** Teams whose names have colors in them. */
-const teams = /\b(red sox|white sox|blue jays)\b/g;
+export const teams = /\b(red sox|white sox|blue jays)\b/g;
 
 // "#US175", "#BCP-108", "#279", "# AC-MM"; not a print run, "#25/99".
 const hashNumber =
@@ -164,7 +164,7 @@ const notNumberPrefixes = new Set([
   'ser', 'series', 'sgc', 'sp', 'v', 'x',
 ]);
 // "/99", "25/99", "1/1".
-const printRun = /\/\s?\d{1,4}(?!\d)/;
+export const printRun = /\/\s?\d{1,4}(?!\d)/;
 
 function distinct(values: string[]): string[] {
   return [...new Set(values)];

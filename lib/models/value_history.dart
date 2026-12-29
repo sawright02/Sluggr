@@ -1,4 +1,4 @@
-import 'asking_price.dart';
+import 'card_price.dart';
 
 /// What something was worth on one day.
 typedef ValuePoint = ({DateTime date, int cents});
@@ -8,7 +8,7 @@ typedef ValuePoint = ({DateTime date, int cents});
 /// card not priced on a day counts at its last price before it. Starts once
 /// every card has a price, or a card's first price would look like a rise.
 List<ValuePoint> valueHistory(
-  List<({int quantity, List<AskingPrice> prices})> cards,
+  List<({int quantity, List<CardPrice> prices})> cards,
 ) {
   if (cards.isEmpty) return const [];
   final start = cards

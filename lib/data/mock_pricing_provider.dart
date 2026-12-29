@@ -1,12 +1,15 @@
 import '../models/active_listing.dart';
-import '../models/asking_price.dart';
+import '../models/card_price.dart';
 import '../models/grade.dart';
 import 'pricing_provider.dart';
 import 'sample_cards.dart';
 
 /// Made-up prices, for tests. They do not reflect what any card is worth.
 class MockPricingProvider implements PricingProvider {
-  const MockPricingProvider();
+  const MockPricingProvider({this.sold = const []});
+
+  /// Sold prices to return, newest first. None unless a test needs them.
+  final List<SoldPrice> sold;
 
   @override
   bool get listingsNeedSignIn => false;
@@ -63,4 +66,10 @@ class MockPricingProvider implements PricingProvider {
           ),
     ];
   }
+
+  @override
+  Future<List<SoldPrice>> soldPrices(String cardId) async => [
+    for (final price in sold)
+      if (price.cardId == cardId) price,
+  ];
 }

@@ -96,6 +96,8 @@ export function priceCents(
 export const notBaseCard = [
   'gold',
   'refractor',
+  'logofractor',
+  'superfractor',
   'parallel',
   'variation',
   'printing plate',
@@ -139,7 +141,7 @@ export function hasPhrase(folded: string, phrase: string): boolean {
 }
 
 /** The player's surname, skipping suffixes such as Jr. */
-function surname(player: string): string {
+export function surname(player: string): string {
   const words = fold(player).split(' ');
   const suffixes = new Set(['jr', 'sr', 'ii', 'iii', 'iv']);
   while (words.length > 1 && suffixes.has(words[words.length - 1])) {

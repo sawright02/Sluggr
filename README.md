@@ -23,7 +23,7 @@ To install on an iPhone, put your Apple team ID in `ios/Flutter/Signing.xcconfig
 
 Then run `flutter run --release` from this folder.
 
-## eBay
+## eBay and sold prices
 
 Three Edge Functions in `supabase/functions/` call eBay's Browse API, sharing the code in `_shared/`. The first two need a signed-in user, to protect eBay's daily call limit.
 
@@ -40,8 +40,16 @@ Deploy them with the Supabase CLI (`brew install supabase/tap/supabase`, then `s
 
 `daily-prices` is deployed separately because its caller isn't a signed-in user; it checks the password instead.
 
-Test their logic with `node --test supabase/functions/`.
+### Sold prices
+
+**`sold-prices`** saves what each card in a collection typically sold for, at the grades owned, to `sold_prices`, one row a day. It searches [The Card API](https://www.thecardapi.com) once per card and grade for sales in the last 90 days, keeps those whose title names exactly that card and whose price is confirmed, and takes the middle price of the newest 25. Only that price is saved, never the sales. The database calls it at 10:37 UTC, on the schedule set in the `sold_prices` migration, with the same password as `daily-prices`; it prices up to 90 cards, or as many as it can in 100 seconds.
+
+It needs the `CARD_API_KEY` secret. The Card API's free plan doesn't allow saving prices, so the function checks the plan first and saves nothing on the free one.
+
+    supabase functions deploy sold-prices --project-ref pjfhlewmqoceozzqnobl --use-api --no-verify-jwt
+
+Test the functions' logic with `node --test supabase/functions/`.
 
 Anyone may read the catalog, but only these functions add to it. Scanning a photo matches against cards already in the catalog. If none fit, or the user says none is right, the app picks out the player, year, brand and card number from the photo's text and tries up to two searches with them (signed-in users only). Only those words are sent, never the photo. The app's tests use the sample cards in `lib/data/mock_card_catalog.dart`.
 
-Prices in the app are these typical asking prices, not sales, since there is no free source of sold prices. Cards in a collection get a price saved every day they have matching listings; other cards only on days someone opens them.
+The app goes by a card's typical sold price if it has one from the last two weeks at that grade, and otherwise by its typical asking price, and says which. Cards in a collection get an asking price saved every day they have matching listings; other cards only on days someone opens them. A new card gets its first sold price at the next daily run.

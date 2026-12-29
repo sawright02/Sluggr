@@ -3,7 +3,7 @@ import 'package:sluggr/data/mock_card_catalog.dart';
 import 'package:sluggr/data/pricing_provider.dart';
 import 'package:sluggr/main.dart';
 import 'package:sluggr/models/active_listing.dart';
-import 'package:sluggr/models/asking_price.dart';
+import 'package:sluggr/models/card_price.dart';
 import 'package:sluggr/router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,6 +22,9 @@ class _BrokenPricing implements PricingProvider {
   @override
   Future<List<AskingPrice>> askingPrices(String cardId) async =>
       throw Exception('down');
+
+  @override
+  Future<List<SoldPrice>> soldPrices(String cardId) async => const [];
 }
 
 /// The sample catalog, but needing sign-in to search, like the live one.

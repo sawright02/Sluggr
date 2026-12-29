@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/card_catalog.dart';
 import '../data/providers.dart';
 import '../format.dart';
-import '../models/asking_price.dart';
+import '../models/card_price.dart';
 import '../theme.dart';
 import 'card_image.dart';
 
@@ -71,7 +71,7 @@ class CardTile extends ConsumerWidget {
 class _Price extends StatelessWidget {
   const _Price({required this.price});
 
-  final AskingPrice price;
+  final CardPrice price;
 
   @override
   Widget build(BuildContext context) {
@@ -82,9 +82,11 @@ class _Price extends StatelessWidget {
       children: [
         Text(formatCents(price.priceCents), style: text.titleMedium),
         Text(
-          price.isRough
-              ? '${price.grade.label} · rough price'
-              : price.grade.label,
+          [
+            price.grade.label,
+            price is SoldPrice ? 'sold' : 'asking',
+            if (price.isRough) 'rough price',
+          ].join(' · '),
           style: text.bodySmall,
         ),
       ],

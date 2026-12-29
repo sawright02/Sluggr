@@ -271,6 +271,39 @@ void main() {
     );
   });
 
+  testWidgets('says when a sold price is from older sales', (tester) async {
+    auth = FakeAuthService(signedIn: FakeAuthService.user);
+    final binder = await repository.createCollection('Binder');
+    await repository.addCard(
+      collectionId: binder.id,
+      cardId: SampleCards.griffey1989,
+      grade: Grade.raw,
+      quantity: 1,
+    );
+    final now = DateTime.now().toUtc();
+    await start(
+      tester,
+      path: '/collections/${binder.id}',
+      pricing: MockPricingProvider(
+        sold: [
+          SoldPrice(
+            cardId: SampleCards.griffey1989,
+            grade: Grade.raw,
+            priceCents: 3100,
+            sales: 1,
+            since: DateTime(now.year, now.month, now.day - 150),
+            date: DateTime(now.year, now.month, now.day),
+          ),
+        ],
+      ),
+    );
+    await tapText(tester, 'Ken Griffey Jr.');
+    expect(find.text('No sales in the last 90 days'), findsOneWidget);
+    expect(find.text('Rough price: from only 1 sale'), findsOneWidget);
+    await tapText(tester, 'See prices');
+    expect(find.textContaining('None in the last 90 days'), findsOneWidget);
+  });
+
   testWidgets('renames a collection', (tester) async {
     auth = FakeAuthService(signedIn: FakeAuthService.user);
     final binder = await repository.createCollection('Binder');

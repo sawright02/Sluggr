@@ -111,7 +111,8 @@ class _CardPricesState extends ConsumerState<_CardPrices> {
             trendLabel: 'Sold price was',
             note:
                 '${_basis(latestSold)} since ${formatDate(latestSold.since)}, '
-                'on eBay and other marketplaces.',
+                'on eBay and other marketplaces.'
+                '${latestSold.isFromOlderSales ? ' None in the last 90 days, so this price may be out of date.' : ''}',
           ),
           if (latestAsking != null) ...[
             const SizedBox(height: 12),
@@ -161,7 +162,7 @@ class _CardPricesState extends ConsumerState<_CardPrices> {
           const SizedBox(height: 4),
           Text(
             'The typical sold price, worked out each day from sales in the '
-            'last 90 days.',
+            'last 90 days, or 180 if there were none.',
             style: text.bodySmall,
           ),
           const SizedBox(height: 8),

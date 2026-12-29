@@ -42,7 +42,34 @@ export type SoldPrice = {
 };
 
 /** How far back sales count. */
-export const daysBack = 90;
+export const recentDays = 90;
+
+/**
+ * How far back to look for a card that hasn't sold in [recentDays]. The Card
+ * API's Plus plan goes back no further.
+ */
+export const olderDays = 180;
+
+/** YYYY-MM-DD, in UTC, [days] before [now]. */
+export function daysBefore(now: Date, days: number): string {
+  return new Date(now.getTime() - days * 24 * 60 * 60 * 1000)
+    .toISOString()
+    .slice(0, 10);
+}
+
+/** The dates to search, in order, until one has sales of the card. */
+export function searchWindows(
+  now: Date,
+): { date_from: string; date_to?: string }[] {
+  return [
+    { date_from: daysBefore(now, recentDays) },
+    // Only what the first search didn't cover.
+    {
+      date_from: daysBefore(now, olderDays),
+      date_to: daysBefore(now, recentDays + 1),
+    },
+  ];
+}
 
 /** Only the newest sales count, so the price keeps up with the market. */
 const newestSales = 25;

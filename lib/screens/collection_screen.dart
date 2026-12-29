@@ -379,6 +379,11 @@ class _ItemSheet extends ConsumerWidget {
                                   '${price is SoldPrice ? 'typical sold price' : 'typical asking price'}',
                         style: text.titleMedium,
                       ),
+                      if (price is SoldPrice && price.isFromOlderSales)
+                        Text(
+                          'No sales in the last 90 days',
+                          style: text.bodySmall,
+                        ),
                       if (price != null && price.isRough)
                         Text(
                           'Rough price: from only ${price.countLabel}',

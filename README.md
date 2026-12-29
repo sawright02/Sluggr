@@ -42,7 +42,7 @@ Deploy them with the Supabase CLI (`brew install supabase/tap/supabase`, then `s
 
 ### Sold prices
 
-**`sold-prices`** saves what each card in a collection typically sold for, at the grades owned, to `sold_prices`, one row a day. It searches [The Card API](https://www.thecardapi.com) once per card and grade for sales in the last 90 days, keeps those whose title names exactly that card and whose price is confirmed, and takes the middle price of the newest 25. Only that price is saved, never the sales. The database calls it at 10:37 UTC, on the schedule set in the `sold_prices` migration, with the same password as `daily-prices`; it prices up to 90 cards, or as many as it can in 100 seconds.
+**`sold-prices`** saves what each card in a collection typically sold for, at the grades owned, to `sold_prices`, one row a day. It searches [The Card API](https://www.thecardapi.com) once per card and grade for sales in the last 90 days, or from the 90 before that if there are none, keeps those whose title names exactly that card and whose price is confirmed, and takes the middle price of the newest 25. Only that price is saved, never the sales. The database calls it at 10:37 UTC, on the schedule set in the `sold_prices` migration, with the same password as `daily-prices`; it prices up to 45 cards, or as many as it can start in 65 seconds.
 
 It needs the `CARD_API_KEY` secret. The Card API's free plan doesn't allow saving prices, so the function checks the plan first and saves nothing on the free one.
 

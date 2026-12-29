@@ -8,6 +8,7 @@ import {
   matchesSale,
   saleGrade,
   salesQuery,
+  searchWindows,
   soldPrice,
 } from './sales.ts';
 
@@ -150,6 +151,13 @@ test('counts only the newest 25 sales', () => {
     sales: 25,
     since: '2026-12-20',
   });
+});
+
+test('looks for older sales without repeating the recent ones', () => {
+  assert.deepEqual(searchWindows(new Date('2026-12-29T10:37:00Z')), [
+    { date_from: '2026-09-30' },
+    { date_from: '2026-07-02', date_to: '2026-09-29' },
+  ]);
 });
 
 test('searches for what tells the card apart', () => {

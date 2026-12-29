@@ -88,8 +88,18 @@ class SoldPrice extends CardPrice {
   @override
   String get countLabel => sales == 1 ? '1 sale' : '$sales sales';
 
+  /// Whether it is from older sales, the card having had none in the 90 days
+  /// before it was worked out. Keep in step with the sold-prices function.
+  bool get isFromOlderSales =>
+      DateTime.utc(
+        date.year,
+        date.month,
+        date.day,
+      ).difference(DateTime.utc(since.year, since.month, since.day)).inDays >
+      90;
+
   /// Whether it is recent enough to go by. One is saved every day a card has
-  /// sales from the last few months, so an old one means it stopped selling, or
+  /// sales from the last six months, so an old one means it stopped selling, or
   /// that sold prices stopped coming.
   bool isCurrent(DateTime now) => now.toUtc().difference(date).inDays <= 14;
 }

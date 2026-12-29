@@ -19,18 +19,24 @@ import {
   searchSales,
 } from '../_shared/card_api.ts';
 import { inBatches } from '../daily-prices/batches.ts';
-import { daysBack, salesQuery, salesRead, soldPrice } from './sales.ts';
+import {
+  type SoldPrice,
+  salesQuery,
+  salesRead,
+  searchWindows,
+  soldPrice,
+} from './sales.ts';
 
-/** At up to 100 sales each, under the 10,000 a day of the Plus plan. */
-const maxCards = 90;
+/** At up to 200 sales each, under the 10,000 a day of the Plus plan. */
+const maxCards = 45;
 
 const cardsAtOnce = 5;
 
 /**
  * Supabase stops a function after 150 seconds on its free plan. A batch
- * started just before this can take 40 more.
+ * started just before this can take 80 more, for two searches.
  */
-const maxMillis = 100 * 1000;
+const maxMillis = 65 * 1000;
 
 type CardToPrice = {
   id: string;
@@ -53,18 +59,24 @@ async function priceCard(
 ): Promise<void> {
   const card = { ...rest, setName: set_name };
   const [grader, score] = grade.split('-');
-  const from = new Date(Date.now() - daysBack * 24 * 60 * 60 * 1000);
-  const sales = await searchSales({
-    q: salesQuery(card),
-    date_from: from.toISOString().slice(0, 10),
-    limit: String(salesRead),
-    ...(score
-      ? { grader: grader.toUpperCase(), grade: score }
-      : { graded: 'false' }),
-  });
-  const price = soldPrice(sales, card, grade);
-  // To tune the matching.
-  console.log(`${id} ${grade}: read ${sales.length}, used ${price?.sales ?? 0}`);
+  let price: SoldPrice | null = null;
+  for (const window of searchWindows(new Date())) {
+    const sales = await searchSales({
+      q: salesQuery(card),
+      ...window,
+      limit: String(salesRead),
+      ...(score
+        ? { grader: grader.toUpperCase(), grade: score }
+        : { graded: 'false' }),
+    });
+    price = soldPrice(sales, card, grade);
+    // To tune the matching.
+    console.log(
+      `${id} ${grade} from ${window.date_from}: ` +
+        `read ${sales.length}, used ${price?.sales ?? 0}`,
+    );
+    if (price) break;
+  }
   if (!price) return;
   const { error: saveError } = await db.from('sold_prices').upsert({
     card_id: id,

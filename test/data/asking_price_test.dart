@@ -118,6 +118,19 @@ void main() {
     expect(await value(pricing, grade: Grade.graded(Grader.psa, 10)), isNull);
   });
 
+  test('knows a sold price from older sales', () {
+    SoldPrice since(DateTime since) => SoldPrice(
+      cardId: 'card',
+      grade: Grade.raw,
+      priceCents: 100,
+      sales: 1,
+      since: since,
+      date: DateTime(2026, 12, 29),
+    );
+    expect(since(DateTime(2026, 9, 30)).isFromOlderSales, isFalse);
+    expect(since(DateTime(2026, 9, 29)).isFromOlderSales, isTrue);
+  });
+
   test('reads a sold price’s database row', () {
     final price = SoldPrice.fromJson({
       'card_id': 'card',
@@ -130,6 +143,7 @@ void main() {
     expect(price.since, DateTime(2026, 12));
     expect(price.isRough, isTrue);
     expect(price.countLabel, '2 sales');
+    expect(price.isFromOlderSales, isFalse);
   });
 
   test('reads a database row', () {

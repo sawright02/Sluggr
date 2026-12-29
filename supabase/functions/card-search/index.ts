@@ -97,7 +97,11 @@ async function entries(db: SupabaseClient, cardIds: string[]) {
     .in('id', cardIds);
   if (dbError) throw dbError;
   const byId = new Map(
-    (data as (CardRow & { card_sets: SetRow })[]).map((row) => [row.id, row]),
+    // A card has one set, though the client's types say a list.
+    (data as unknown as (CardRow & { card_sets: SetRow })[]).map((row) => [
+      row.id,
+      row,
+    ]),
   );
   return cardIds.flatMap((id) => {
     const row = byId.get(id);

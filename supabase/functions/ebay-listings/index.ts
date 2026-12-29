@@ -55,7 +55,8 @@ export default {
       year: row.year,
       number: row.number,
       variant: row.variant,
-      setName: row.card_sets.name,
+      // A card has one set, though the client's types say a list.
+      setName: (row.card_sets as unknown as { name: string }).name,
     };
 
     try {

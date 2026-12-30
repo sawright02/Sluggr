@@ -197,3 +197,10 @@ test('keeps football inserts and parallels apart', () => {
   assert.ok(matchesSale('2025 Donruss The Rookies Jaxson Dart #2 Giants', rookies));
   assert.ok(!matchesSale('2023 Donruss Super Bowl Downtown Patrick Mahomes #D-6', downtown));
 });
+
+test('counts Silver and Silver Prizm sales alike', () => {
+  const burrow = card(2020, 'Panini Prizm', 'Joe Burrow', '307', 'Silver Prizm');
+  assert.ok(matchesSale('2020 Prizm Joe Burrow Silver #307 PSA 10', burrow));
+  assert.ok(!matchesSale('2020 Panini Prizm Joe Burrow #307', burrow));
+  assert.ok(!matchesSale('2020 Panini Prizm Joe Burrow #307 Lazer Prizm', burrow));
+});

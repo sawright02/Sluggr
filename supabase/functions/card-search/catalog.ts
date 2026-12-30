@@ -1,7 +1,7 @@
 // Turns eBay listings into catalog cards. No Deno or network code here, so
 // Node can test it (see catalog.test.ts).
 
-import { fold, hasPhrase, isPanini } from '../ebay-listings/listings.ts';
+import { fold, hasPhrase, isPanini, plainVariant } from '../ebay-listings/listings.ts';
 import { insertNames, notOneRealCard } from '../ebay-listings/words.ts';
 import { type Sport, labelSport, mainSport, titleSport } from './sports.ts';
 
@@ -186,6 +186,8 @@ export function listedCard(
   const number = aspect(item, 'Card Number');
   const year = seasonYear(aspect(item, 'Season')) ?? seasonYear(set);
   if (!player || !set || !number || year === null) return null;
+  // Only the maker. The title may say which of its sets.
+  if (fold(bareSetName(set)) === 'panini') return null;
   // One listing for several players, as in "Trout / Harper".
   if (/[,/&]| and /i.test(player)) return null;
 
@@ -234,12 +236,13 @@ export function withoutRepeats<T extends CardName>(card: T): T {
  * The same for the same card, however it is spelled. A number such as BDC-21
  * belongs to one set, so what sellers call the set doesn't matter: Bowman
  * Chrome, or Bowman Draft with a "Chrome" parallel. `27` could be from any.
- * Donruss and Panini Donruss are one set, by one maker.
+ * Donruss and Panini Donruss are one set, by one maker, and its Silver is
+ * also its Silver Prizm.
  */
 export function cardKey(card: CardName): string {
   const number = numberKey(card.number);
   const distinctive = number.length >= 4 && /[a-z]/.test(number);
-  const variant = fold(card.variant ?? '');
+  const variant = fold(plainVariant(card) ?? '');
   return [
     fold(card.player),
     card.year,

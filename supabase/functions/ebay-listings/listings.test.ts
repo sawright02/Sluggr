@@ -258,3 +258,19 @@ test('leaves words sellers drop out of the search', () => {
     '2023 Donruss Patrick Mahomes D-6 Downtown',
   );
 });
+
+test('doesn’t need Prizm after a parallel’s name', () => {
+  const blue = {
+    player: 'Joe Burrow', year: 2020, setName: 'Donruss Optic', number: '151',
+    variant: 'Blue Prizm',
+  };
+  assert.ok(matchesCard('2020 Donruss Optic Joe Burrow #151 Blue', blue));
+  assert.ok(matchesCard('2020 Donruss Optic Joe Burrow #151 Blue Prizm', blue));
+  assert.ok(!matchesCard('2020 Donruss Optic Joe Burrow #151', blue));
+  assert.ok(!matchesCard('2020 Donruss Optic Joe Burrow #151 Blue Scope', blue));
+  const mosaic = {
+    player: 'Joe Burrow', year: 2021, setName: 'Panini Mosaic', number: '47',
+    variant: 'Mosaic Prizm',
+  };
+  assert.ok(!matchesCard('2021 Panini Mosaic Joe Burrow #47', mosaic));
+});

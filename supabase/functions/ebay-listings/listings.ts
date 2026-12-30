@@ -77,7 +77,7 @@ export function neededSetWords(setName: string): string[] {
 export function searchQuery(card: Card): string {
   const set = card.setName.replace(/^panini\s+(?=\S)/i, '');
   const player = card.player.replace(/\s+(ii|iii|iv)$/i, '');
-  return [card.year, set, player, card.number, card.variant]
+  return [card.year, set, player, card.number, plainVariant(card)]
     .filter((part) => part !== null && part !== '')
     .join(' ');
 }
@@ -153,6 +153,24 @@ export function isPanini(card: { setName: string; year: number }): boolean {
   return card.year >= 2009 && paniniSets.test(fold(card.setName));
 }
 
+/**
+ * The card's parallel without the "Prizm" that only some sellers end Panini's
+ * with: `Silver Prizm` is `Silver`. Kept where it is all that tells the
+ * parallel from the base card, as in Mosaic's `Mosaic Prizm`.
+ */
+export function plainVariant(card: {
+  setName: string;
+  year: number;
+  variant: string | null;
+}): string | null {
+  if (card.variant === null || !isPanini(card)) return card.variant;
+  const plain = card.variant.replace(/\s+prizms?$/i, '');
+  const set = fold(card.setName).split(' ');
+  return fold(plain).split(' ').every((word) => set.includes(word))
+    ? card.variant
+    : plain;
+}
+
 /** Words that sellers add to Panini's [variant] without changing it. */
 export function paniniSynonyms(variant: string[]): string[] {
   if (variant.length === 0) return [];
@@ -207,8 +225,9 @@ export function matchesCard(title: string, card: Card): boolean {
   if (notOneRealCard.some((word) => hasPhrase(folded, word))) return false;
   if (signedWords.some((word) => hasPhrase(folded, word))) return false;
   // Panini numbers its base cards, parallels and inserts alike.
+  const plain = plainVariant(card);
   if (isPanini(card)) {
-    const variant = fold(card.variant ?? '').split(' ').filter(Boolean);
+    const variant = fold(plain ?? '').split(' ').filter(Boolean);
     const expected = [
       ...fold(card.setName).split(' '),
       ...variant,
@@ -219,8 +238,8 @@ export function matchesCard(title: string, card: Card): boolean {
       return false;
     }
   }
-  if (card.variant) {
-    return fold(card.variant)
+  if (plain) {
+    return fold(plain)
       .split(' ')
       .every((word) => hasPhrase(folded, word));
   }

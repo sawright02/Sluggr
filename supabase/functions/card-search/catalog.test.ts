@@ -326,3 +326,17 @@ test('knows the same card despite spelling', () => {
   assert.ok(sameCard(a, b));
   assert.ok(!sameCard(a, { ...a, variant: 'Gold' }));
 });
+
+test('counts Silver and Silver Prizm as one parallel', () => {
+  const card = (setName: string, variant: string | null) => ({
+    player: 'Joe Burrow', year: 2021, setName, number: '273', variant,
+  });
+  assert.ok(sameCard(card('Panini Prizm', 'Silver'), card('Prizm', 'Silver Prizm')));
+  assert.ok(!sameCard(card('Panini Prizm', 'Silver'), card('Panini Prizm', 'Blue Prizm')));
+  // Mosaic's own parallel isn't its base card.
+  assert.ok(!sameCard(card('Panini Mosaic', null), card('Panini Mosaic', 'Mosaic Prizm')));
+});
+
+test('needs more than the maker for a set', () => {
+  assert.equal(listedCard(item({ ...mahomesAspects, Set: '2023 Panini' })), null);
+});

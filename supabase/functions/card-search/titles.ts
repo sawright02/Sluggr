@@ -220,7 +220,9 @@ export function titleCard(title: string, known: KnownNames): ListedCard | null {
 
   const sets = known.sets
     .filter((set) => (seasonYear(set) ?? year) === year)
-    .map(bareSetName);
+    .map(bareSetName)
+    // Only the maker, not a set.
+    .filter((set) => fold(set) !== 'panini');
   const setName = longestIn(folded, sets);
   if (setName === null) return null;
   const inSet = (word: string) => hasPhrase(fold(setName), word);

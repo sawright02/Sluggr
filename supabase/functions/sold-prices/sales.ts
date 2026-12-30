@@ -10,6 +10,7 @@ import {
   namesAnother,
   neededSetWords,
   paniniSynonyms,
+  plainVariant,
   smallWords,
   surname,
 } from '../ebay-listings/listings.ts';
@@ -104,7 +105,8 @@ type Wanted = { signed: boolean; set: string[]; variant: string[] };
 /** The words that tell [card] apart. */
 function wanted(card: Card): Wanted {
   const words = (text: string) => simplify(text).split(' ').filter(Boolean);
-  const all = [...words(card.setName), ...words(card.variant ?? '')];
+  const plain = words(plainVariant(card) ?? '');
+  const all = [...words(card.setName), ...plain];
   const signed =
     all.some((word) => autographs.includes(word)) || /^CPA/i.test(card.number);
   const set = neededSetWords(simplify(card.setName));
@@ -112,7 +114,7 @@ function wanted(card: Card): Wanted {
     signed,
     set,
     // Topps Chrome's "Chrome" parallel is its base card.
-    variant: words(card.variant ?? '').filter(
+    variant: plain.filter(
       (word) =>
         !set.includes(word) &&
         !smallWords.includes(word) &&

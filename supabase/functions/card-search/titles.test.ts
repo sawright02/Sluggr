@@ -176,3 +176,17 @@ test('goes by the title, player, then the search for the sport', () => {
   assert.equal(titleCard('2020 Donruss Josh Allen #9', known)?.sport, 'Football');
   assert.equal(titleCard('2020 Donruss Mike Williams #9 NBA', known), null);
 });
+
+test('finds the set when a search’s summary has only the maker', () => {
+  const known = knownNames([
+    aspect('Player/Athlete', ['Joe Burrow']),
+    aspect('Set', ['2020 Panini']),
+    aspect('Parallel/Variety', ['Silver Prizm']),
+    aspect('Sport', ['Football']),
+  ]);
+  assert.equal(
+    titleCard('2020 Panini Prizm Joe Burrow #307 Silver Prizm', known)?.setName,
+    'Panini Prizm',
+  );
+  assert.equal(titleCard('2020 Panini Joe Burrow #307', known), null);
+});

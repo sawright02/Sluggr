@@ -1,5 +1,6 @@
 import 'package:sluggr/data/mock_pricing_provider.dart';
 import 'package:sluggr/data/pricing_provider.dart';
+import 'package:sluggr/data/providers.dart';
 import 'package:sluggr/data/sample_cards.dart';
 import 'package:sluggr/main.dart';
 import 'package:sluggr/models/active_listing.dart';
@@ -131,4 +132,125 @@ void main() {
     expect(find.textContaining('eBay listings aren’t loading'), findsOne);
     expect(find.text('Typical asking price'), findsOneWidget);
   });
+
+  group('a found card with no saved price', () {
+    Future<_SavingPricing> search(
+      WidgetTester tester, {
+      required bool signedIn,
+      bool broken = false,
+      int cents = 6000,
+    }) async {
+      final pricing = _SavingPricing(broken: broken, cents: cents);
+      final container = ProviderContainer(
+        retry: (count, error) => null,
+        overrides: fakeBackend(
+          auth: FakeAuthService(
+            signedIn: signedIn ? FakeAuthService.user : null,
+          ),
+          pricing: pricing,
+        ),
+      );
+      addTearDown(container.dispose);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const SluggrApp(),
+        ),
+      );
+      container.read(routerProvider).go('/search?q=griffey');
+      await tester.pumpAndSettle();
+      return pricing;
+    }
+
+    testWidgets('is looked up once', (tester) async {
+      final pricing = await search(tester, signedIn: true);
+      expect(find.text('Checking price…'), findsOneWidget);
+      expect(pricing.calls, 0); // Not until it has stayed on screen.
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pumpAndSettle();
+      expect(find.text(r'$60.00'), findsOneWidget);
+      expect(find.text('No price yet'), findsNothing);
+      expect(pricing.calls, 1);
+    });
+
+    testWidgets('says so if there are no listings or eBay fails', (
+      tester,
+    ) async {
+      final pricing = await search(tester, signedIn: true, broken: true);
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pumpAndSettle();
+      expect(find.text('No price yet'), findsOneWidget);
+      expect(pricing.calls, 1);
+    });
+
+    testWidgets('waits its turn, four at a time', (tester) async {
+      final pricing = _SlowPricing();
+      final container = ProviderContainer(
+        retry: (count, error) => null,
+        overrides: fakeBackend(
+          auth: FakeAuthService(signedIn: FakeAuthService.user),
+          pricing: pricing,
+        ),
+      );
+      addTearDown(container.dispose);
+      for (var i = 0; i < 10; i++) {
+        container.listen(priceLookupProvider('card $i'), (_, _) {});
+      }
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(pricing.running, 4);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump(const Duration(seconds: 5));
+      expect(pricing.most, 4);
+      expect(pricing.calls, 10);
+      expect(pricing.running, 0);
+    });
+
+    testWidgets('isn’t looked up when signed out', (tester) async {
+      final pricing = await search(tester, signedIn: false);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('No price yet'), findsOneWidget);
+      expect(pricing.calls, 0);
+    });
+  });
+}
+
+class _SlowPricing extends _LivePricing {
+  var running = 0;
+  var most = 0;
+
+  @override
+  Future<List<ActiveListing>> activeListings(String cardId) async {
+    running++;
+    if (running > most) most = running;
+    await Future<void>.delayed(const Duration(seconds: 2));
+    running--;
+    return super.activeListings(cardId);
+  }
+}
+
+/// Has no price until listings are fetched, as for a card nobody has opened.
+class _SavingPricing extends _LivePricing {
+  _SavingPricing({super.broken, required this.cents});
+
+  final int cents;
+  final _saved = <AskingPrice>[];
+
+  @override
+  Future<List<ActiveListing>> activeListings(String cardId) async {
+    final listings = await super.activeListings(cardId);
+    _saved.add(
+      AskingPrice(
+        cardId: cardId,
+        grade: Grade.raw,
+        priceCents: cents,
+        listings: 3,
+        date: DateTime(2026, 12, 30),
+      ),
+    );
+    return listings;
+  }
+
+  @override
+  Future<List<AskingPrice>> askingPrices(String cardId) async => [..._saved];
 }

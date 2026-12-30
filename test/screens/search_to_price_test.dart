@@ -181,6 +181,9 @@ void main() {
       ProviderScope(overrides: fakeBackend(), child: const SluggrApp()),
     );
     await search(tester, 'mantle');
+    expect(find.text('Checking price…'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
     expect(find.text('No price yet'), findsOneWidget);
     await tester.tap(find.text('Mickey Mantle'));
     await tester.pumpAndSettle();

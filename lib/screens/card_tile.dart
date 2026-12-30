@@ -10,7 +10,8 @@ import 'card_image.dart';
 
 String cardPath(String cardId) => '/cards/${Uri.encodeComponent(cardId)}';
 
-/// A card found by searching or scanning, with its last saved price.
+/// A card found by searching or scanning, with its last saved price, or one
+/// looked up now if it has none.
 class CardTile extends ConsumerWidget {
   const CardTile({
     required this.entry,
@@ -27,6 +28,11 @@ class CardTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final text = Theme.of(context).textTheme;
     final price = ref.watch(savedPriceProvider(entry.card.id));
+    final missing = price.hasValue && price.value == null;
+    final checking =
+        missing &&
+        (ref.watch(priceLookupProvider(entry.card.id)).isLoading ||
+            price.isLoading);
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(18),
@@ -52,7 +58,7 @@ class CardTile extends ConsumerWidget {
           switch (price) {
             AsyncValue(value: final price?) => _Price(price: price),
             AsyncValue(hasValue: true) => Text(
-              'No price yet',
+              checking ? 'Checking price…' : 'No price yet',
               style: text.bodySmall,
             ),
             _ => Text('', style: text.titleMedium),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 
@@ -205,6 +207,67 @@ final savedPriceProvider = FutureProvider.autoDispose
           asking ??
           sold.firstOrNull;
     });
+
+/// Looks a card up on eBay so that [savedPriceProvider] has a price to show, as
+/// opening the card does. For cards on screen with no price saved; each costs
+/// an eBay call, so one that scrolls past quickly isn't looked up, and none is
+/// looked up twice. Does nothing when signed out, if listings need sign-in.
+final priceLookupProvider = FutureProvider.autoDispose.family<void, String>((
+  ref,
+  cardId,
+) async {
+  final source = ref.watch(pricingProvider);
+  final signedIn = ref.watch(currentUserProvider) != null;
+  if (source.listingsNeedSignIn && !signedIn) return;
+  final lookups = ref.watch(_priceLookupsProvider);
+  if (lookups.done.contains(cardId)) return;
+
+  final stayed = Completer<void>();
+  final timer = Timer(const Duration(milliseconds: 400), stayed.complete);
+  ref.onDispose(timer.cancel);
+  await stayed.future;
+
+  await lookups.takeTurn();
+  try {
+    if (!ref.mounted) return;
+    await source.activeListings(cardId);
+    lookups.done.add(cardId);
+  } finally {
+    lookups.endTurn();
+  }
+  if (ref.mounted) ref.invalidate(savedPriceProvider(cardId));
+}, retry: (count, error) => null);
+
+final _priceLookupsProvider = Provider((ref) => _PriceLookups());
+
+/// Keeps a page of results from calling eBay for every card at once.
+class _PriceLookups {
+  static const _atOnce = 4;
+
+  /// Cards looked up since the app opened.
+  final done = <String>{};
+  final _waiting = <Completer<void>>[];
+  var _running = 0;
+
+  Future<void> takeTurn() async {
+    if (_running < _atOnce) {
+      _running++;
+      return;
+    }
+    final turn = Completer<void>();
+    _waiting.add(turn);
+    await turn.future;
+  }
+
+  /// Hands the turn to the next in line, if any.
+  void endTurn() {
+    if (_waiting.isEmpty) {
+      _running--;
+    } else {
+      _waiting.removeAt(0).complete();
+    }
+  }
+}
 
 class ValuedItem {
   const ValuedItem({required this.item, this.entry, this.price});

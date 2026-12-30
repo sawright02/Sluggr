@@ -61,7 +61,19 @@ class _AddToCollectionSheet extends ConsumerStatefulWidget {
 class _AddToCollectionSheetState extends ConsumerState<_AddToCollectionSheet> {
   static const _newCollection = '';
 
-  final _newName = TextEditingController(text: 'My collection');
+  static const _suggestedName = 'My collection';
+
+  final _newName = TextEditingController.fromValue(
+    // Selected, so typing replaces it.
+    const TextEditingValue(
+      text: _suggestedName,
+      selection: TextSelection(
+        baseOffset: 0,
+        extentOffset: _suggestedName.length,
+      ),
+    ),
+  );
+  final _nameFocus = FocusNode();
 
   /// A collection id, or [_newCollection]. Null until the user picks or the
   /// collections load.
@@ -75,7 +87,27 @@ class _AddToCollectionSheetState extends ConsumerState<_AddToCollectionSheet> {
   @override
   void dispose() {
     _newName.dispose();
+    _nameFocus.dispose();
     super.dispose();
+  }
+
+  void _pickCollection(String? id) {
+    setState(() => _collectionId = id);
+    if (id != _newCollection) return;
+    // The menu takes the focus back as it closes, so autofocus isn't enough.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _nameFocus.requestFocus();
+      _newName.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: _newName.text.length,
+      );
+    });
+  }
+
+  void _clearName() {
+    setState(_newName.clear);
+    _nameFocus.requestFocus();
   }
 
   Grade get _grade =>
@@ -146,7 +178,8 @@ class _AddToCollectionSheetState extends ConsumerState<_AddToCollectionSheet> {
     final collectionId =
         _collectionId ?? all.firstOrNull?.collection.id ?? _newCollection;
 
-    return Padding(
+    // Scrolls if the keyboard leaves too little room.
+    return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
         16,
         0,
@@ -174,20 +207,29 @@ class _AddToCollectionSheetState extends ConsumerState<_AddToCollectionSheet> {
                   child: Text('New collection…'),
                 ),
               ],
-              onChanged: _busy
-                  ? null
-                  : (id) => setState(() => _collectionId = id),
+              onChanged: _busy ? null : _pickCollection,
             ),
             const SizedBox(height: 16),
           ],
           if (collectionId == _newCollection) ...[
             TextField(
               controller: _newName,
+              focusNode: _nameFocus,
+              autofocus: true,
               enabled: !_busy,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: 'New collection name',
+                suffixIcon: _newName.text.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Clear name',
+                        icon: const Icon(Icons.clear),
+                        onPressed: _clearName,
+                      ),
               ),
+              // Shows or hides the clear button.
+              onChanged: (_) => setState(() {}),
             ),
             const SizedBox(height: 16),
           ],

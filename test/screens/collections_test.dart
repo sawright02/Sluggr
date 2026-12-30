@@ -304,6 +304,41 @@ void main() {
     expect(find.textContaining('None in the last 90 days'), findsOneWidget);
   });
 
+  testWidgets('suggests a collection name that is easy to replace', (
+    tester,
+  ) async {
+    auth = FakeAuthService(signedIn: FakeAuthService.user);
+    await start(tester, path: '/cards/${SampleCards.griffey1989}');
+    final field = find.widgetWithText(TextField, 'New collection name');
+    TextEditingController name() => tester.widget<TextField>(field).controller!;
+    void expectSelected() {
+      expect(name().text, 'My collection');
+      expect(name().selection.textInside(name().text), 'My collection');
+      expect(tester.testTextInput.isVisible, isTrue);
+    }
+
+    // With no collections yet.
+    await tapText(tester, 'Add Raw to collection');
+    expectSelected();
+    await tester.tap(find.byTooltip('Clear name'));
+    await tester.pumpAndSettle();
+    expect(name().text, isEmpty);
+    expect(find.byTooltip('Clear name'), findsNothing);
+    expect(tester.testTextInput.isVisible, isTrue);
+    await tester.enterText(field, 'Rookies');
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Clear name'), findsOneWidget);
+    await tapText(tester, 'Add Raw');
+    expect(find.text('Added to Rookies.'), findsOneWidget);
+
+    // Picked from the menu.
+    await tapText(tester, 'Add Raw to collection');
+    await tapText(tester, 'Rookies');
+    await tester.tap(find.text('New collection…').last);
+    await tester.pumpAndSettle();
+    expectSelected();
+  });
+
   testWidgets('renames a collection', (tester) async {
     auth = FakeAuthService(signedIn: FakeAuthService.user);
     final binder = await repository.createCollection('Binder');

@@ -1,6 +1,17 @@
 // Turns eBay search results into listings for one card. No Deno or network
 // code here, so Node can test it (see listings.test.ts).
 
+import {
+  notBaseCard,
+  notOneRealCard,
+  notParallels,
+  setWords,
+  signedWords,
+  teams,
+  vagueSetWords,
+  variantWords,
+} from './words.ts';
+
 /** eBay's condition id for graded trading cards. */
 const gradedConditionId = '2750';
 
@@ -47,9 +58,26 @@ export function fold(text: string): string {
     .trim();
 }
 
-/** For example `2011 Topps Update Mike Trout US175 Gold`. */
+/**
+ * The words of a set's name that sellers' titles have too. Many leave out
+ * Panini, the maker, and the sport.
+ */
+export function neededSetWords(setName: string): string[] {
+  const words = fold(setName).split(' ');
+  const needed = words.filter(
+    (word) => !['panini', 'baseball', 'football'].includes(word),
+  );
+  return needed.length > 0 ? needed : words;
+}
+
+/**
+ * For example `2011 Topps Update Mike Trout US175 Gold`. Leaves out words
+ * that eBay would need in every title but sellers often drop.
+ */
 export function searchQuery(card: Card): string {
-  return [card.year, card.setName, card.player, card.number, card.variant]
+  const set = card.setName.replace(/^panini\s+(?=\S)/i, '');
+  const player = card.player.replace(/\s+(ii|iii|iv)$/i, '');
+  return [card.year, set, player, card.number, card.variant]
     .filter((part) => part !== null && part !== '')
     .join(' ');
 }
@@ -92,50 +120,6 @@ export function priceCents(
     : null;
 }
 
-// Words that mark a parallel or other version of the base card.
-export const notBaseCard = [
-  'gold',
-  'refractor',
-  'logofractor',
-  'superfractor',
-  'parallel',
-  'variation',
-  'printing plate',
-  'sparkle',
-  'rainbow',
-  'foil',
-  'diamond',
-  'anniversary',
-  'cognac',
-  'platinum',
-  'chrome',
-  'mini',
-  'sapphire',
-  'vintage stock',
-  'independence day',
-  'camo',
-];
-// Words that mark more than one card, or not the original card: lots,
-// reprints, and later sets that reuse old designs such as Topps Project 2020.
-export const notOneRealCard = [
-  'lot',
-  'reprint',
-  'custom',
-  'digital',
-  'rp',
-  'facsimile',
-  'replica',
-  'novelty',
-  'aceo',
-  'project',
-  'project70',
-  'archives',
-];
-
-// Signed copies are priced apart, and their grade is often the autograph's, as
-// in "Authentic PSA 10 Auto".
-export const signedWords = ['auto', 'autograph', 'autographed', 'signed', 'signature'];
-
 export function hasPhrase(folded: string, phrase: string): boolean {
   return ` ${folded} `.includes(` ${phrase} `);
 }
@@ -161,6 +145,52 @@ function hasCardNumber(folded: string, number: string): boolean {
   return new RegExp(`(?<![a-z0-9])${pattern}(?![a-z0-9])`).test(folded);
 }
 
+/** Sets of Panini's, who took over Donruss and Score in 2009. */
+const paniniSets =
+  /\b(panini|absolute|certified|chronicles|contenders|donruss|mosaic|optic|phoenix|prestige|prizm|score|select)\b/;
+
+export function isPanini(card: { setName: string; year: number }): boolean {
+  return card.year >= 2009 && paniniSets.test(fold(card.setName));
+}
+
+/** Words that sellers add to Panini's [variant] without changing it. */
+export function paniniSynonyms(variant: string[]): string[] {
+  if (variant.length === 0) return [];
+  // The plain "Prizm" of a set is also its Silver, or Holo in Optic.
+  const plain =
+    variant.some((word) => ['holo', 'silver'].includes(word)) ||
+    variant.join(' ') === 'prizm';
+  return ['prizm', 'ssp', ...(plain ? ['holo', 'silver'] : [])];
+}
+
+/** Say nothing alone about which card it is. */
+export const smallWords = ['and', 'in', 'of', 'the'];
+
+/**
+ * Whether [folded], a title, has a word for a set, parallel or insert that
+ * isn't among [expected]. Leaves out the [player] and team, whose names can
+ * hold these words too.
+ */
+export function namesAnother(
+  folded: string,
+  player: string[],
+  expected: string[],
+): boolean {
+  const rest = folded
+    .replace(teams, ' ')
+    .replace(notParallels, ' ')
+    .split(' ')
+    .filter((word) => word && !player.includes(word))
+    .join(' ');
+  return [...setWords, ...variantWords].some(
+    (phrase) =>
+      hasPhrase(rest, phrase) &&
+      !phrase
+        .split(' ')
+        .every((word) => smallWords.includes(word) || expected.includes(word)),
+  );
+}
+
 /**
  * Whether a listing title looks like this exact card: the player's surname,
  * the year, every word of the set's name and the card number, and nothing
@@ -171,12 +201,24 @@ export function matchesCard(title: string, card: Card): boolean {
   const folded = fold(title);
   if (!hasPhrase(folded, surname(card.player))) return false;
   if (!hasPhrase(folded, String(card.year))) return false;
-  if (!fold(card.setName).split(' ').every((word) => hasPhrase(folded, word))) {
-    return false;
-  }
+  const setNeeded = neededSetWords(card.setName);
+  if (!setNeeded.every((word) => hasPhrase(folded, word))) return false;
   if (!hasCardNumber(folded, card.number)) return false;
   if (notOneRealCard.some((word) => hasPhrase(folded, word))) return false;
   if (signedWords.some((word) => hasPhrase(folded, word))) return false;
+  // Panini numbers its base cards, parallels and inserts alike.
+  if (isPanini(card)) {
+    const variant = fold(card.variant ?? '').split(' ').filter(Boolean);
+    const expected = [
+      ...fold(card.setName).split(' '),
+      ...variant,
+      ...paniniSynonyms(variant),
+      ...vagueSetWords,
+    ];
+    if (namesAnother(folded, fold(card.player).split(' '), expected)) {
+      return false;
+    }
+  }
   if (card.variant) {
     return fold(card.variant)
       .split(' ')

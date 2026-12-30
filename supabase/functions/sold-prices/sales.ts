@@ -2,20 +2,23 @@
 // No Deno or network code here, so Node can test it (see sales.test.ts).
 
 import {
-  printRun,
-  setWords,
-  teams,
-  variantWords,
-} from '../card-search/titles.ts';
-import {
   type Card,
   fold,
   gradeOf,
   hasPhrase,
-  notOneRealCard,
-  signedWords,
+  isPanini,
+  namesAnother,
+  neededSetWords,
+  paniniSynonyms,
+  smallWords,
   surname,
 } from '../ebay-listings/listings.ts';
+import {
+  notOneRealCard,
+  printRun,
+  signedWords,
+  vagueSetWords,
+} from '../ebay-listings/words.ts';
 
 /** A subset of The Card API's sale. */
 export type Sale = {
@@ -91,13 +94,6 @@ const signedFillers = [
   'rookie',
 ];
 
-/** Set names that are also everyday words in titles. */
-const vagueSetWords = ['now', 'score', 'select', 'sp', 'topps'];
-
-/** Phrases with a parallel's color in them that don't mark a parallel. */
-const notParallels =
-  /\b(black label|gold label|gold glove|silver slugger|white whale)\b/g;
-
 /** As [fold], but "Bowman's Best" and "Bowmans Best" are "bowman best". */
 function simplify(text: string): string {
   return fold(text.replace(/['’]s\b/gi, '').replace(/\bbowmans\b/gi, 'bowman'));
@@ -111,7 +107,7 @@ function wanted(card: Card): Wanted {
   const all = [...words(card.setName), ...words(card.variant ?? '')];
   const signed =
     all.some((word) => autographs.includes(word)) || /^CPA/i.test(card.number);
-  const set = words(card.setName).filter((word) => word !== 'baseball');
+  const set = neededSetWords(simplify(card.setName));
   return {
     signed,
     set,
@@ -119,7 +115,7 @@ function wanted(card: Card): Wanted {
     variant: words(card.variant ?? '').filter(
       (word) =>
         !set.includes(word) &&
-        !['and', 'in', 'of', 'the'].includes(word) &&
+        !smallWords.includes(word) &&
         !(signed && signedFillers.includes(word)),
     ),
   };
@@ -178,14 +174,6 @@ export function matchesSale(title: string, card: Card): boolean {
   }
   if (variant.length === 0 && printRun.test(title)) return false;
 
-  // Without the player and team, whose names can hold these words too.
-  const player = simplify(card.player).split(' ');
-  const rest = folded
-    .replace(teams, ' ')
-    .replace(notParallels, ' ')
-    .split(' ')
-    .filter((word) => word && !player.includes(word))
-    .join(' ');
   const expected = [
     ...set,
     ...variant,
@@ -193,10 +181,9 @@ export function matchesSale(title: string, card: Card): boolean {
     ...(signed ? ['bowman', 'chrome', 'draft'] : []),
     // Sellers add these to parallels that have a name of their own.
     ...(variant.length > 0 ? ['refractor', 'ssp'] : []),
+    ...(isPanini(card) ? paniniSynonyms(variant) : []),
   ];
-  return ![...setWords, ...variantWords].some(
-    (word) => hasPhrase(rest, word) && !expected.includes(word),
-  );
+  return !namesAnother(folded, simplify(card.player).split(' '), expected);
 }
 
 /** The sale's grade key, or null when it can't be told. */

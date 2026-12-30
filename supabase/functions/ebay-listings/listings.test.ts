@@ -226,3 +226,35 @@ test('matches sets named like a parallel, such as Topps Chrome', () => {
   assert.ok(!matchesCard(`${title} Gold Refractor`, chrome));
   assert.ok(!matchesCard(title, { ...chrome, setName: 'Topps' }));
 });
+
+test('keeps Panini’s base cards, parallels and inserts apart', () => {
+  const card = (setName: string, number: string, variant: string | null = null) => ({
+    player: 'Patrick Mahomes II', year: 2025, setName, number, variant,
+  });
+  const base = card('Donruss', '8');
+  assert.ok(matchesCard('2025 Panini Donruss Patrick Mahomes #8 Chiefs', base));
+  assert.ok(!matchesCard('2025 Donruss Patrick Mahomes Downtown! #8 PSA 10', base));
+  assert.ok(!matchesCard('2025 Donruss Optic Patrick Mahomes #8', base));
+  assert.ok(!matchesCard('2025 Donruss Patrick Mahomes #8 Red Press Proof', base));
+
+  const downtown = card('Panini Donruss', '8', 'Downtown');
+  assert.ok(matchesCard('2025 Donruss Patrick Mahomes DOWNTOWN #8 SSP', downtown));
+  assert.ok(!matchesCard('2025 Donruss Patrick Mahomes #8', downtown));
+  assert.ok(!matchesCard('2025 Donruss Optic Patrick Mahomes Downtown #8', downtown));
+
+  const blue = card('Donruss Optic', '273', 'Blue');
+  assert.ok(matchesCard('2025 Donruss Optic Mahomes #273 Blue Prizm', blue));
+  assert.ok(!matchesCard('2025 Donruss Optic Mahomes #273 Blue Hyper', blue));
+  const silver = card('Panini Prizm', '16', 'Prizm');
+  assert.ok(matchesCard('2025 Prizm Mahomes #16 Silver Prizm', silver));
+});
+
+test('leaves words sellers drop out of the search', () => {
+  assert.equal(
+    searchQuery({
+      player: 'Patrick Mahomes II', year: 2023, setName: 'Panini Donruss',
+      number: 'D-6', variant: 'Downtown',
+    }),
+    '2023 Donruss Patrick Mahomes D-6 Downtown',
+  );
+});

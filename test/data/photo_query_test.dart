@@ -34,6 +34,24 @@ void main() {
     );
   });
 
+  test('reads football cards', () {
+    expect(
+      photoQueries('DONRUSS\nRATED ROOKIE\nJAXSON DART\nNEW YORK GIANTS\nQB'),
+      ['jaxson dart donruss'],
+    );
+    expect(
+      photoQueries('KANSAS CITY CHIEFS\nPATRICK MAHOMES II\nQUARTERBACK'),
+      ['patrick mahomes'],
+    );
+    expect(
+      photoQueries(
+        'PATRICK MAHOMES II\nNFL PASSING RECORD\nYDS TD INT\n'
+        '© 2023 PANINI AMERICA\nDONRUSS FOOTBALL',
+      ).first,
+      startsWith('patrick mahomes 2023 donruss'),
+    );
+  });
+
   test('skips a year it can’t be sure of', () {
     expect(photoQueries('DEREK JETER\n1992 GCL\n1993 GREENSBORO'), [
       'derek jeter',

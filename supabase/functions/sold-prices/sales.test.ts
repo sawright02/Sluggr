@@ -171,3 +171,29 @@ test('searches for what tells the card apart', () => {
   );
   assert.match(salesQuery(lava), /^hartshorn 2025 aqua lava \(auto,.*\) -\(lot,reprint\)$/);
 });
+
+test('keeps football inserts and parallels apart', () => {
+  const mahomes = 'Patrick Mahomes II';
+  const base = card(2025, 'Donruss', mahomes, '8');
+  assert.ok(matchesSale('2025 Panini Donruss Football Patrick Mahomes #8 Chiefs', base));
+  assert.ok(!matchesSale('2025 Donruss Patrick Mahomes Downtown #8', base));
+  assert.ok(!matchesSale('2025 Donruss Patrick Mahomes Press Proof #8', base));
+  const downtown = card(2023, 'Panini Donruss', mahomes, 'D-6', 'Downtown');
+  assert.ok(matchesSale('2023 Donruss Downtown Patrick Mahomes II #D6 PSA 10', downtown));
+  assert.ok(!matchesSale('2023 Donruss Optic Downtown Patrick Mahomes #D-6', downtown));
+  // As sold, from The Card API on 2026-12-30.
+  const big = card(2025, 'Donruss', mahomes, '8', 'Downtown');
+  assert.ok(matchesSale('Patrick Mahomes II 2025 Panini Donruss Downtown! #8 Kansas City Chiefs PSA 10', big));
+  assert.ok(!matchesSale('2025 Panini Donruss Downtown! Oversized Insert #8 Patrick Mahomes II Chiefs #8', big));
+  assert.ok(!matchesSale('2025 Panini Donruss Optic Patrick Mahomes II Downtown #8 Chiefs SSP Case Hit', big));
+  const dart = card(2025, 'Donruss', 'Jaxson Dart', '400');
+  assert.ok(matchesSale('Jaxson Dart 2025 Panini Donruss - Rated Rookie #400 (RC)', dart));
+  assert.ok(!matchesSale('2025 PANINI DONRUSS FOOTBALL COMPLETE 400 CARD BASE SET JAXSON DART ROOKIE', dart));
+  assert.ok(!matchesSale('2025 Donruss #400 Jaxson Dart Optic Rated Rookies Preview Pink', dart));
+  const kings = card(2025, 'Donruss', mahomes, '3', 'Gridiron Kings');
+  assert.ok(matchesSale('2025 Donruss Patrick Mahomes Gridiron Kings #3', kings));
+  assert.ok(!matchesSale('2025 Donruss Patrick Mahomes Gridiron Kings Canvas Gold #3', kings));
+  const rookies = card(2025, 'Donruss', 'Jaxson Dart', '2', 'The Rookies');
+  assert.ok(matchesSale('2025 Donruss The Rookies Jaxson Dart #2 Giants', rookies));
+  assert.ok(!matchesSale('2023 Donruss Super Bowl Downtown Patrick Mahomes #D-6', downtown));
+});

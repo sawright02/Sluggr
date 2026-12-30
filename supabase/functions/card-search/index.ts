@@ -67,8 +67,8 @@ const searchFreshMillis = 7 * 24 * 60 * 60 * 1000;
 const fewResults = 10;
 const fewFreshMillis = 24 * 60 * 60 * 1000;
 
-/** Searches kept from before this read far fewer listings. */
-const readMoreSince = Date.parse('2026-12-23T15:30:00Z');
+/** Searches kept from before this called every card baseball. */
+const readMoreSince = Date.parse('2026-12-30T15:00:00Z');
 
 const cardColumns = 'id, set_id, player, year, number, variant, image_url';
 const setColumns = 'id, sport_id, name';
@@ -190,14 +190,10 @@ async function saveCards(
   retry = true,
 ): Promise<string[]> {
   if (found.length === 0) return [];
-  const { data: sport, error: sportError } = await db
+  const { data: sports, error: sportError } = await db
     .from('sports')
-    .select('id')
-    .eq('name', 'Baseball')
-    .single();
+    .select('id, name');
   if (sportError) throw sportError;
-  const sets = await setIds(db, sport.id, found.map((card) => card.setName));
-  const setOf = (card: CardCandidate) => sets.get(card.setName.toLowerCase())!;
   // From any set, since the same card may be saved under another name for it.
   const saved = await savedCards(db, [
     ...new Set(found.map((card) => card.year)),
@@ -219,6 +215,20 @@ async function saveCards(
       if (photoError) throw photoError;
     }),
   );
+
+  const setsBySport = new Map<string, Map<string, string>>();
+  for (const name of new Set(
+    found.flatMap((card, i) => (rows[i] ? [] : [card.sport])),
+  )) {
+    const sport = sports.find((s) => s.name === name);
+    if (!sport) throw new Error(`The database has no ${name}.`);
+    const names = found.flatMap((card, i) =>
+      !rows[i] && card.sport === name ? [card.setName] : [],
+    );
+    setsBySport.set(name, await setIds(db, sport.id, names));
+  }
+  const setOf = (card: CardCandidate) =>
+    setsBySport.get(card.sport)!.get(card.setName.toLowerCase())!;
 
   const added = found.flatMap((card, i) =>
     rows[i]

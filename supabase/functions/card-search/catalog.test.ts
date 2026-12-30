@@ -33,6 +33,7 @@ const troutAspects = {
   Set: '2011 TOPPS UPDATE',
   'Card Number': 'US175',
   Season: '2011',
+  Sport: 'Baseball',
 };
 const distributions: AspectDistribution[] = [
   {
@@ -71,6 +72,7 @@ test('tidies set names and card numbers', () => {
 
 test('reads a listing, preferring the summary’s spelling', () => {
   assert.deepEqual(listedCard(item(troutAspects), distributions), {
+    sport: 'Baseball',
     player: 'Mike Trout',
     year: 2011,
     setName: 'Topps Update',
@@ -127,8 +129,48 @@ test('skips listings that can’t be one known card', () => {
     listedCard(item({ ...troutAspects, 'Player/Athlete': 'Trout / Harper' })),
     null,
   );
-  assert.equal(listedCard(item({ ...troutAspects, Sport: 'Football' })), null);
-  assert.ok(listedCard(item({ ...troutAspects, Sport: 'Baseball' })));
+  assert.equal(listedCard(item({ ...troutAspects, Sport: 'Soccer' })), null);
+  const { Sport: _sport, ...noSport } = troutAspects;
+  assert.equal(listedCard(item(noSport)), null);
+  assert.equal(
+    listedCard({ ...item(noSport), title: 'Mike Trout Angels' })?.sport,
+    'Baseball',
+  );
+});
+
+const mahomesAspects = {
+  'Player/Athlete': 'Patrick Mahomes II',
+  Set: '2023 Panini Donruss Football',
+  'Card Number': 'D-6',
+  Season: '2023',
+  Sport: 'Football',
+};
+
+test('reads football cards, and names their inserts', () => {
+  const base = listedCard(item(mahomesAspects))!;
+  assert.equal(base.sport, 'Football');
+  assert.equal(base.setName, 'Panini Donruss');
+  const variant = (title: string, aspects = {}) =>
+    listedCard({ ...item({ ...mahomesAspects, ...aspects }), title })?.variant;
+  assert.equal(variant('2023 Donruss Patrick Mahomes DOWNTOWN! #D-6'), 'Downtown');
+  assert.equal(variant('2023 Donruss Mahomes', { 'Insert Set': 'Downtown!' }), 'Downtown');
+  assert.equal(
+    variant('2023 Donruss Downtown', { 'Parallel/Variety': 'Downtown!' }),
+    'Downtown',
+  );
+  assert.equal(
+    variant('2023 Donruss Downtown', { 'Parallel/Variety': 'Gold' }),
+    'Downtown Gold',
+  );
+});
+
+test('counts Donruss and Panini Donruss as one set', () => {
+  const card = listedCard(item(mahomesAspects))!;
+  const short = { ...card, setName: 'Donruss' };
+  assert.ok(sameCard(card, short));
+  assert.ok(!sameCard(card, { ...card, setName: 'Donruss Optic' }));
+  assert.ok(!sameCard(card, { ...card, variant: 'Downtown' }));
+  assert.ok(matchesQuery(short, 'mahomes 2023 panini donruss football'));
 });
 
 test('matches query words, ignoring filler such as rookie', () => {

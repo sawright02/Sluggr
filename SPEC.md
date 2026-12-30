@@ -10,8 +10,8 @@ Personal project for now. Possible publishing and monetization later.
 - Flutter web covers the logged-in experience (search, collection). It is weak for SEO. If public, searchable card pages are wanted later, add a separate lightweight site (e.g., Next.js) on the same backend.
 
 ## Scope
-- v1 sport: baseball only.
-- Data model must be sport-agnostic so football, basketball, and others can be added later as catalog data, not new code.
+- v1 sports: baseball, and football since December 2026.
+- Data model must be sport-agnostic so basketball and others can be added later as catalog data, not new code.
 - Graded cards in v1: grade is part of a card's identity (card + grade = price). The user picks the grade manually (Raw, PSA 9, PSA 10, etc.).
 - v1.1: OCR the slab label and verify it against PSA's cert lookup.
 

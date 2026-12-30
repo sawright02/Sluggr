@@ -6,19 +6,27 @@
 import {
   fold,
   hasPhrase,
-  notBaseCard,
-  notOneRealCard,
-  signedWords,
 } from '../ebay-listings/listings.ts';
+import {
+  insertNames,
+  notOneRealCard,
+  printRun,
+  setWords,
+  signedWords,
+  teams,
+  variantWords,
+} from '../ebay-listings/words.ts';
 import {
   type AspectDistribution,
   type ListedCard,
+  aspectValues,
   bareSetName,
   cleanNumber,
   isBase,
   seasonYear,
   withoutRepeats,
 } from './catalog.ts';
+import { type OtherSport, type Sport, mainSport, titleSport } from './sports.ts';
 
 /** Names to look for in titles, as eBay or the catalog spells them. */
 export type KnownNames = {
@@ -26,6 +34,10 @@ export type KnownNames = {
   /** Starting with their year, if eBay gives one. */
   sets: string[];
   variants: string[];
+  /** Of the cards already read, by player. */
+  playerSports: Map<string, Sport>;
+  /** Of nearly every result, or null if they are mixed. */
+  sport: Sport | OtherSport | null;
 };
 
 const commonSets = [
@@ -40,7 +52,13 @@ const commonSets = [
   'Fleer',
   'Fleer Ultra',
   'Leaf',
+  'Panini Absolute',
+  'Panini Contenders',
+  'Panini Mosaic',
+  'Panini Phoenix',
+  'Panini Prestige',
   'Panini Prizm',
+  'Panini Select',
   'Score',
   'Stadium Club',
   'Topps',
@@ -65,79 +83,7 @@ const commonVariants = [
   'Purple Refractor',
   'Rainbow Foil',
   'Refractor',
-];
-
-/**
- * Words from the names of sets. One the title has but the set found lacks
- * means the card is from some other set, as "Chrome" does for Topps.
- */
-export const setWords = [
-  'allen',
-  'best',
-  'bowman',
-  'chrome',
-  'club',
-  'cosmic',
-  'debut',
-  'donruss',
-  'draft',
-  'finest',
-  'fleer',
-  'gallery',
-  'ginter',
-  'heritage',
-  'holiday',
-  'inception',
-  'leaf',
-  'mosaic',
-  'museum',
-  'now',
-  'opening',
-  'optic',
-  'platinum',
-  'prizm',
-  'sapphire',
-  'score',
-  'select',
-  'sp',
-  'stadium',
-  'sterling',
-  'tek',
-  'topps',
-  'traded',
-  'tribute',
-  'ultra',
-  'update',
-  'upper',
-];
-
-/** Words for parallels, beyond those listings.ts already watches for. */
-export const variantWords = [
-  ...notBaseCard,
-  'aqua',
-  'atomic',
-  'black',
-  'blue',
-  'crackle',
-  'green',
-  'holo',
-  'lava',
-  'mojo',
-  'negative',
-  'orange',
-  'pink',
-  'prism',
-  'purple',
-  'red',
-  'shimmer',
-  'silver',
-  'speckle',
-  'ssp',
-  'variations',
-  'wave',
-  'white',
-  'xfractor',
-  'yellow',
+  ...insertNames,
 ];
 
 /** Words for listings of several cards, or none in particular. */
@@ -146,13 +92,9 @@ const notOneCard = [
   'box',
   'break',
   'choose',
-  'complete',
   'lots',
   'pick',
 ];
-
-/** Teams whose names have colors in them. */
-export const teams = /\b(red sox|white sox|blue jays)\b/g;
 
 // "#US175", "#BCP-108", "#279", "# AC-MM"; not a print run, "#25/99".
 const hashNumber =
@@ -163,9 +105,6 @@ const notNumberPrefixes = new Set([
   'bgs', 'cgc', 'gem', 'hr', 'mint', 'mt', 'nm', 'no', 'pop', 'psa', 'rc',
   'ser', 'series', 'sgc', 'sp', 'v', 'x',
 ]);
-// "/99", "25/99", "1/1".
-export const printRun = /\/\s?\d{1,4}(?!\d)/;
-
 function distinct(values: string[]): string[] {
   return [...new Set(values)];
 }
@@ -176,11 +115,22 @@ export function knownNames(
   read: ListedCard[] = [],
 ): KnownNames {
   const values = (name: string) =>
-    distributions
-      .filter((d) => d.localizedAspectName === name)
-      .flatMap((d) => d.aspectValueDistributions ?? [])
-      .map((v) => v.localizedAspectValue);
+    aspectValues(distributions, name).map((v) => v.localizedAspectValue);
+  const playerSports = new Map<string, Sport>();
+  const mixed = new Set<string>();
+  for (const { player, sport } of read) {
+    const name = fold(player);
+    if ((playerSports.get(name) ?? sport) !== sport) mixed.add(name);
+    playerSports.set(name, sport);
+  }
+  // Two players can share a name.
+  for (const name of mixed) playerSports.delete(name);
+  const sports = distinct(read.map((card) => card.sport));
   return {
+    playerSports,
+    sport:
+      mainSport(aspectValues(distributions, 'Sport')) ??
+      (sports.length === 1 ? (sports[0] as Sport) : null),
     players: distinct([
       ...values('Player/Athlete'),
       ...read.map((card) => card.player),
@@ -247,7 +197,8 @@ function onlyNumber(title: string): string | null {
 
 /**
  * The card a listing's title names, or null unless it clearly names one
- * player, year, set and number, and any parallel is one that's known.
+ * player, year, set and number, any parallel is one that's known, and its
+ * sport can be told.
  */
 export function titleCard(title: string, known: KnownNames): ListedCard | null {
   const folded = fold(title);
@@ -261,6 +212,12 @@ export function titleCard(title: string, known: KnownNames): ListedCard | null {
   const number = onlyNumber(title);
   if (player === null || number === null || number === years[0]) return null;
 
+  const sport =
+    titleSport(title) ??
+    known.playerSports.get(fold(player)) ??
+    known.sport;
+  if (sport === null || sport === 'other') return null;
+
   const sets = known.sets
     .filter((set) => (seasonYear(set) ?? year) === year)
     .map(bareSetName);
@@ -271,14 +228,20 @@ export function titleCard(title: string, known: KnownNames): ListedCard | null {
   // Without the player, set and team, whose names can hold these words too.
   const rest = ` ${folded} `
     .replace(` ${fold(setName)} `, ' ')
+    .replace(` ${fold(player)} `, ' ')
     .replace(teams, ' ');
   const variant = longestIn(rest.replace(/ +/g, ' ').trim(), known.variants);
   const inVariant = (word: string) =>
     variant !== null && hasPhrase(fold(variant), word);
+  // Inserts are often short prints, which says nothing more about them.
+  const isInsert = insertNames.some((name) => name === variant);
   const extra = (word: string) =>
-    hasPhrase(rest, word) && !inSet(word) && !inVariant(word);
+    hasPhrase(rest, word) &&
+    !inSet(word) &&
+    !inVariant(word) &&
+    !(isInsert && word === 'ssp');
   if (setWords.some(extra) || variantWords.some(extra)) return null;
   if (variant === null && printRun.test(title)) return null;
 
-  return withoutRepeats({ player, year, setName, number, variant });
+  return withoutRepeats({ sport, player, year, setName, number, variant });
 }

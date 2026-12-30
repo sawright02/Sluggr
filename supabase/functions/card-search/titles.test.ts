@@ -26,6 +26,7 @@ const known = knownNames([
   ]),
   aspect('Set', ['2011 Topps Update Series', '2024 Topps Chrome', '2011 Topps']),
   aspect('Parallel/Variety', ['[Base]', 'Rookie', 'Diamond Anniversary']),
+  aspect('Sport', ['Baseball']),
 ]);
 
 /** The card as `player|year|set|number|variant`, or null. */
@@ -118,4 +119,60 @@ test('doesn’t take a ranking or the year for a card number', () => {
     'Mike Trout|2011|Topps Update|US175|',
   );
   assert.equal(read('2024 Topps Chrome Pete Crow-Armstrong #2024'), null);
+});
+
+test('reads football titles, keeping inserts apart from base cards', () => {
+  const football = knownNames([
+    aspect('Player/Athlete', ['Patrick Mahomes II', 'A.J. Green']),
+    aspect('Set', ['2025 Donruss', '2025 Donruss Optic']),
+    aspect('Sport', ['Football']),
+  ]);
+  const card = (title: string) => titleCard(title, football);
+  assert.deepEqual(card('2025 Donruss Patrick Mahomes II #8 Chiefs'), {
+    sport: 'Football',
+    player: 'Patrick Mahomes II',
+    year: 2025,
+    setName: 'Donruss',
+    number: '8',
+    variant: null,
+  });
+  assert.equal(
+    card('2025 Donruss Patrick Mahomes DOWNTOWN #8 SSP Case Hit')?.variant,
+    'Downtown',
+  );
+  assert.equal(
+    card('2025 Panini Donruss Patrick Mahomes Downtown! #8 PSA 10')?.variant,
+    'Downtown',
+  );
+  assert.equal(card('2025 Donruss Patrick Mahomes #8 Pulsar'), null);
+  assert.ok(card('2025 Donruss A.J. Green #40 Green Bay'));
+});
+
+test('goes by the title, player, then the search for the sport', () => {
+  const names = [
+    aspect('Player/Athlete', ['Mike Williams', 'Josh Allen']),
+    aspect('Set', ['2020 Donruss']),
+  ];
+  const mixed = {
+    localizedAspectName: 'Sport',
+    aspectValueDistributions: [
+      { localizedAspectValue: 'Baseball', matchCount: 50 },
+      { localizedAspectValue: 'Football', matchCount: 50 },
+    ],
+  };
+  const read = [
+    {
+      sport: 'Football' as const,
+      player: 'Josh Allen',
+      year: 2020,
+      setName: 'Donruss',
+      number: '1',
+      variant: null,
+    },
+  ];
+  const known = knownNames([...names, mixed], read);
+  assert.equal(titleCard('2020 Donruss Mike Williams #9 Chargers', known)?.sport, 'Football');
+  assert.equal(titleCard('2020 Donruss Mike Williams #9 Padres', known)?.sport, 'Baseball');
+  assert.equal(titleCard('2020 Donruss Josh Allen #9', known)?.sport, 'Football');
+  assert.equal(titleCard('2020 Donruss Mike Williams #9 NBA', known), null);
 });

@@ -73,7 +73,11 @@ const _brands = [
   'bowman platinum',
   'bowman',
   'upper deck',
+  'donruss optic',
   'donruss',
+  'prizm',
+  'mosaic',
+  'contenders',
   'fleer',
   'topps',
   'panini',
@@ -113,7 +117,10 @@ String? _number(List<String> lines) {
   final pattern = RegExp(
     r'(?<![A-Za-z0-9-])([A-Z]{1,4})-?([0-9]{1,4})(?![A-Za-z0-9])',
   );
-  const notNumbers = {'PSA', 'BGS', 'SGC', 'CGC', 'MT', 'NO', 'HR', 'AL', 'NL'};
+  const notNumbers = {
+    ...{'PSA', 'BGS', 'SGC', 'CGC', 'MT', 'NO', 'HR', 'AL', 'NL'},
+    ...{'NFL', 'AFC', 'NFC', 'QB', 'RB', 'WR', 'TE', 'TD'},
+  };
   for (final line in lines) {
     for (final match in pattern.allMatches(line)) {
       if (!notNumbers.contains(match[1])) return '${match[1]}${match[2]}';
@@ -133,18 +140,30 @@ final _notNames = {
           'yankees oakland athletics philadelphia phillies pittsburgh pirates '
           'san diego padres francisco giants seattle mariners st louis '
           'cardinals tampa bay devil rays texas rangers toronto blue jays '
-          'washington nationals'
+          'washington nationals '
+          // Football's. Not Dallas or Green, which are also players' names.
+          'falcons ravens buffalo bills carolina panthers bears bengals browns '
+          'cowboys denver broncos lions packers texans indianapolis colts '
+          'jacksonville jaguars chiefs las vegas raiders chargers rams '
+          'dolphins vikings england patriots orleans saints jets eagles '
+          'steelers 49ers niners seahawks buccaneers tennessee titans '
+          'commanders redskins'
       .split(' '),
   // Positions.
   ...'pitcher catcher first second third base baseman shortstop outfield '
           'outfielder infield infielder designated hitter left right center '
-          'field fielder starting relief of ss dh lhp rhp inf lf rf cf'
+          'field fielder starting relief of ss dh lhp rhp inf lf rf cf '
+          'quarterback running back wide receiver tight end linebacker '
+          'cornerback safety tackle guard defensive offensive line lineman '
+          'edge rusher kicker punter qb rb wr te lb cb db de dt ol dl'
       .split(' '),
   // Brands and card terms.
   ...'topps update chrome heritage traded bowman platinum upper deck donruss '
           'fleer panini score leaf stadium club gypsy queen series one two '
           'rookie rookies star stars card cards trading rc future prospect '
           'prospects debut all game edition collection inc company co '
+          'prizm optic mosaic contenders phoenix prestige absolute certified '
+          'rated downtown kaboom press proof '
           'gem mint near nm mt psa bgs sgc cgc beckett authentic'
       .split(' '),
   // Statistics and biography.
@@ -152,6 +171,10 @@ final _notNames = {
           'baseball batting pitching record records totals total career season '
           'year club team bats throws height weight born home drafted draft '
           'acquired signed free agent highlights stats avg hr rbi era obp slg ops ab ip '
+          'nfl nflpa football passing rushing receiving yards yds touchdown '
+          'touchdowns td tds attempts att completions cmp interceptions int '
+          'receptions rec tackles sacks games gp afc nfc super bowl pro '
+          'college university heisman trophy '
           'so bb sb 2b 3b hits runs wins losses the and in by for with '
           'a an at to on is was his he'
       .split(' '),

@@ -1,7 +1,9 @@
 // Turns eBay listings into catalog cards. No Deno or network code here, so
 // Node can test it (see catalog.test.ts).
 
-import { fold, hasPhrase, notOneRealCard } from '../ebay-listings/listings.ts';
+import { fold, hasPhrase, isPanini } from '../ebay-listings/listings.ts';
+import { insertNames, notOneRealCard } from '../ebay-listings/words.ts';
+import { type Sport, labelSport, mainSport, titleSport } from './sports.ts';
 
 /** The parts of an eBay item, from getItems, that describe the card. */
 export type Item = {
@@ -19,8 +21,8 @@ export type AspectDistribution = {
   }[];
 };
 
-/** What a listing says its card is, tidied. */
-export type ListedCard = {
+/** What tells a card apart. */
+export type CardName = {
   player: string;
   year: number;
   /** Without the year, as in `Topps Update`. */
@@ -29,6 +31,9 @@ export type ListedCard = {
   /** Null for the base card. */
   variant: string | null;
 };
+
+/** What a listing says its card is, tidied. */
+export type ListedCard = CardName & { sport: Sport };
 
 /** A card that enough listings agree on. */
 export type CardCandidate = ListedCard & {
@@ -48,6 +53,7 @@ const fillerWords = new Set([
   'cards',
   'base',
   'baseball',
+  'football',
   'graded',
   'ungraded',
   'raw',
@@ -55,6 +61,16 @@ const fillerWords = new Set([
   'mint',
   'slab',
 ]);
+
+/** What a search's results say for one aspect, and how many say it. */
+export function aspectValues(
+  distributions: AspectDistribution[],
+  name: string,
+): { localizedAspectValue: string; matchCount: number }[] {
+  return distributions
+    .filter((d) => d.localizedAspectName === name)
+    .flatMap((d) => d.aspectValueDistributions ?? []);
+}
 
 function aspect(item: Item, name: string): string | null {
   const value = item.localizedAspects
@@ -70,13 +86,13 @@ export function seasonYear(season: string | null): number | null {
 }
 
 /**
- * A set's name without its year, or a trailing "Series" or "Baseball" that
+ * A set's name without its year, or a trailing "Series" or sport that
  * sellers add or leave out: `2011 Topps Update Series` is `Topps Update`.
  */
 export function bareSetName(name: string): string {
   return name
     .replace(/^\s*(18|19|20)\d\d(-\d\d)?\s+/, '')
-    .replace(/(\s+(series|baseball))+\s*$/i, '')
+    .replace(/(\s+(series|baseball|football))+\s*$/i, '')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -147,7 +163,7 @@ function coversSet(year: number) {
 /**
  * What one listing says its card is, or null when it leaves out the player,
  * year, set or number, is a reprint, is signed (often a different card), or
- * isn't baseball.
+ * isn't from a sport in the catalog.
  */
 export function listedCard(
   item: Item,
@@ -160,9 +176,11 @@ export function listedCard(
   // Lots, reprints and the like, which prices leave out too.
   const title = fold(item.title ?? '');
   if (notOneRealCard.some((word) => hasPhrase(title, word))) return null;
-  // The catalog is baseball only for now.
-  const sport = aspect(item, 'Sport');
-  if (sport !== null && sport !== 'Baseball') return null;
+  const sport =
+    labelSport(aspect(item, 'Sport')) ??
+    titleSport(item.title ?? '') ??
+    mainSport(aspectValues(distributions, 'Sport'));
+  if (sport === null || sport === 'other') return null;
   const player = aspect(item, 'Player/Athlete');
   const set = aspect(item, 'Set');
   const number = aspect(item, 'Card Number');
@@ -177,17 +195,36 @@ export function listedCard(
   const parallel = aspect(item, 'Parallel/Variety')
     ?.replace(/\s*[([]base[)\]]\s*$/i, '');
   const variant = !parallel || isBase(parallel) ? null : tidyCase(parallel);
+  const insert = insertOf(fold(`${aspect(item, 'Insert Set') ?? ''} ${title}`));
   return withoutRepeats({
+    sport,
     player: canonical(player, 'Player/Athlete', distributions, sameFolded),
     year,
     setName: bareSetName(canonical(set, 'Set', distributions, coversSet(year))),
     number: cleanNumber(number),
-    variant,
+    variant: withInsert(insert, variant),
   });
 }
 
+/** The insert named in [folded], or null. The longest, if several fit. */
+function insertOf(folded: string): string | null {
+  const named = insertNames.filter((name) => hasPhrase(folded, fold(name)));
+  return named.sort((a, b) => b.length - a.length)[0] ?? null;
+}
+
+/** The insert, then its parallel if any: `Downtown`, or `Downtown Gold`. */
+function withInsert(
+  insert: string | null,
+  parallel: string | null,
+): string | null {
+  if (insert === null || parallel === null) return insert ?? parallel;
+  if (fold(parallel) === fold(insert)) return insert;
+  if (hasPhrase(fold(parallel), fold(insert))) return parallel;
+  return `${insert} ${parallel}`;
+}
+
 /** Drops a parallel that is only a word of the set's, as in Topps Chrome. */
-export function withoutRepeats(card: ListedCard): ListedCard {
+export function withoutRepeats<T extends CardName>(card: T): T {
   const repeats =
     card.variant !== null && hasPhrase(fold(card.setName), fold(card.variant));
   return repeats ? { ...card, variant: null } : card;
@@ -197,15 +234,16 @@ export function withoutRepeats(card: ListedCard): ListedCard {
  * The same for the same card, however it is spelled. A number such as BDC-21
  * belongs to one set, so what sellers call the set doesn't matter: Bowman
  * Chrome, or Bowman Draft with a "Chrome" parallel. `27` could be from any.
+ * Donruss and Panini Donruss are one set, by one maker.
  */
-export function cardKey(card: ListedCard): string {
+export function cardKey(card: CardName): string {
   const number = numberKey(card.number);
   const distinctive = number.length >= 4 && /[a-z]/.test(number);
   const variant = fold(card.variant ?? '');
   return [
     fold(card.player),
     card.year,
-    distinctive ? '' : fold(card.setName),
+    distinctive ? '' : fold(card.setName).replace(/^panini (?=.)/, ''),
     number,
     distinctive
       ? variant.split(' ').filter((word) => word !== 'chrome').join(' ')
@@ -220,18 +258,20 @@ function meaningfulWords(query: string): string[] {
     .filter((word) => word && !fillerWords.has(word));
 }
 
-function cardWords(card: ListedCard): string[] {
+function cardWords(card: CardName): string[] {
   return [
     ...fold(
       [card.player, card.year, card.setName, card.number, card.variant ?? '']
         .join(' '),
     ).split(' '),
     numberKey(card.number),
+    // Even if this listing left it out.
+    ...(isPanini(card) ? ['panini'] : []),
   ];
 }
 
 /** Whether every meaningful word of [query] describes [card]. */
-export function matchesQuery(card: ListedCard, query: string): boolean {
+export function matchesQuery(card: CardName, query: string): boolean {
   const words = new Set(cardWords(card));
   return meaningfulWords(query).every((word) => words.has(word));
 }
@@ -261,7 +301,7 @@ function nearlySame(a: string, b: string): boolean {
  * if some don't and none is the player's name, since the card then has little
  * to do with the query.
  */
-export function closeness(card: ListedCard, query: string): number {
+export function closeness(card: CardName, query: string): number {
   const words = meaningfulWords(query);
   if (words.length === 0) return 0;
   const describes = (text: string[]) => (word: string) =>
@@ -277,7 +317,7 @@ export function closeness(card: ListedCard, query: string): number {
 export function bestMatches<T>(
   all: T[],
   query: string,
-  cardOf: (value: T) => ListedCard,
+  cardOf: (value: T) => CardName,
 ): { matches: T[]; close: boolean } {
   const exact = all.filter((value) => matchesQuery(cardOf(value), query));
   if (exact.length > 0) return { matches: exact, close: false };
@@ -339,7 +379,10 @@ export function candidates(listed: Listed[]): CardCandidate[] {
     .sort((a, b) => b.listings - a.listings);
 }
 
-/** The set and parallel named together most, with the number typed most. */
+/**
+ * The set and parallel named together most, with the number and sport given
+ * most.
+ */
 function mostCommon(cards: ListedCard[]): ListedCard {
   const best = <T>(values: T[], keyOf: (value: T) => string): T => {
     const counts = new Map<string, number>();
@@ -352,7 +395,8 @@ function mostCommon(cards: ListedCard[]): ListedCard {
   };
   const card = best(cards, (c) => `${fold(c.setName)}|${fold(c.variant ?? '')}`);
   const { number } = best(cards, (c) => c.number);
-  return { ...card, number };
+  const { sport } = best(cards, (c) => c.sport);
+  return { ...card, number, sport };
 }
 
 /** A search that finds fewer cards than this may be too broad. */
@@ -396,6 +440,6 @@ export function normalizeQuery(query: string): string {
 }
 
 /** Whether two cards are the same despite spelling, for reusing rows. */
-export function sameCard(a: ListedCard, b: ListedCard): boolean {
+export function sameCard(a: CardName, b: CardName): boolean {
   return cardKey(a) === cardKey(b);
 }

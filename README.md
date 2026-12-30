@@ -1,6 +1,6 @@
 # Sluggr
 
-Identifies a baseball card from a photo and shows its current prices. See [SPEC.md](SPEC.md).
+Identifies a baseball or football card from a photo and shows its current prices. See [SPEC.md](SPEC.md).
 
 - `lib/models/`: Dart data model, mirroring the database rows
 - `lib/theme.dart`: colors, text and button styles, light and dark; the app follows the device's setting unless the user picks one

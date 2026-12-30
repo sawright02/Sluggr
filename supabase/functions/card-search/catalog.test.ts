@@ -169,7 +169,8 @@ test('counts Donruss and Panini Donruss as one set', () => {
   const short = { ...card, setName: 'Donruss' };
   assert.ok(sameCard(card, short));
   assert.ok(!sameCard(card, { ...card, setName: 'Donruss Optic' }));
-  assert.ok(!sameCard(card, { ...card, variant: 'Downtown' }));
+  const plain = { ...card, number: '8' };
+  assert.ok(!sameCard(plain, { ...plain, variant: 'Downtown' }));
   assert.ok(matchesQuery(short, 'mahomes 2023 panini donruss football'));
 });
 
@@ -339,4 +340,25 @@ test('counts Silver and Silver Prizm as one parallel', () => {
 
 test('needs more than the maker for a set', () => {
   assert.equal(listedCard(item({ ...mahomesAspects, Set: '2023 Panini' })), null);
+});
+
+test('counts an insert once, whether or not sellers name it', () => {
+  // As saved twice on 2026-12-30.
+  const card = (number: string, variant: string | null) => ({
+    sport: 'Football' as const, player: 'Joe Burrow', year: 2023,
+    setName: 'Panini Prizm', number, variant,
+  });
+  assert.ok(sameCard(card('F8', 'Fireworks Green Ice'), card('F8', 'Green Ice Prizm')));
+  assert.ok(sameCard(card('PB-1', 'Prizm Break Green'), card('PB-1', 'Green')));
+  assert.ok(sameCard(card('D-6', 'Downtown'), card('D-6', null)));
+  // Still another parallel, or without letters, another card.
+  assert.ok(!sameCard(card('PO-3', 'Portals'), card('PO-3', 'Portals Green Ice')));
+  assert.ok(!sameCard(card('8', 'Downtown'), card('8', null)));
+
+  const listed = [card('PB-1', 'Green'), card('PB-1', 'Green'), card('PB-1', 'Prizm Break Green')]
+    .map((c) => ({ card: c, imageUrl: null }));
+  const found = candidates(listed);
+  assert.equal(found.length, 1);
+  assert.equal(found[0].variant, 'Prizm Break Green');
+  assert.equal(found[0].listings, 3);
 });

@@ -237,12 +237,17 @@ export function withoutRepeats<T extends CardName>(card: T): T {
  * belongs to one set, so what sellers call the set doesn't matter: Bowman
  * Chrome, or Bowman Draft with a "Chrome" parallel. `27` could be from any.
  * Donruss and Panini Donruss are one set, by one maker, and its Silver is
- * also its Silver Prizm.
+ * also its Silver Prizm. A number with letters, such as PB-1, already says which
+ * insert it is, and not every seller names it; a plain #8 could be any.
  */
 export function cardKey(card: CardName): string {
   const number = numberKey(card.number);
   const distinctive = number.length >= 4 && /[a-z]/.test(number);
-  const variant = fold(plainVariant(card) ?? '');
+  let variant = fold(plainVariant(card) ?? '');
+  const insert = /[a-z]/.test(number) ? insertOf(variant) : null;
+  if (insert !== null) {
+    variant = ` ${variant} `.replace(` ${fold(insert)} `, ' ').trim();
+  }
   return [
     fold(card.player),
     card.year,
@@ -384,9 +389,11 @@ export function candidates(listed: Listed[]): CardCandidate[] {
 
 /**
  * The set and parallel named together most, with the number and sport given
- * most.
+ * most. Those that name the insert, if any do, over those that leave it out.
  */
-function mostCommon(cards: ListedCard[]): ListedCard {
+function mostCommon(all: ListedCard[]): ListedCard {
+  const named = all.filter((card) => insertOf(fold(card.variant ?? '')));
+  const cards = named.length > 0 ? named : all;
   const best = <T>(values: T[], keyOf: (value: T) => string): T => {
     const counts = new Map<string, number>();
     for (const value of values) {

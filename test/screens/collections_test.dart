@@ -384,6 +384,47 @@ void main() {
     expect(find.text('Rookies'), findsOneWidget);
   });
 
+  testWidgets('clears the name when adding or renaming a collection', (
+    tester,
+  ) async {
+    auth = FakeAuthService(signedIn: FakeAuthService.user);
+    final binder = await repository.createCollection('Binder');
+    final clear = find.byTooltip('Clear name');
+    final field = find.byType(TextField);
+    String name() => tester.widget<TextField>(field).controller!.text;
+
+    await start(tester, path: '/collections/${binder.id}');
+    await tester.tap(find.byTooltip('Collection options'));
+    await tester.pumpAndSettle();
+    await tapText(tester, 'Rename collection');
+    await tester.tap(clear);
+    await tester.pumpAndSettle();
+    expect(name(), isEmpty);
+    expect(clear, findsNothing);
+    expect(tester.testTextInput.isVisible, isTrue);
+    final save = find.widgetWithText(FilledButton, 'Save');
+    expect(tester.widget<FilledButton>(save).onPressed, isNull);
+    await tester.enterText(field, 'Rookies');
+    await tester.pump();
+    expect(clear, findsOneWidget);
+    await tapText(tester, 'Save');
+    expect(find.text('Rookies'), findsOneWidget);
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    await tapText(tester, 'New collection');
+    expect(clear, findsNothing); // Nothing to clear yet.
+    await tester.enterText(field, 'Oops');
+    await tester.pump();
+    await tester.tap(clear);
+    await tester.pumpAndSettle();
+    expect(name(), isEmpty);
+    await tester.enterText(field, 'Football');
+    await tester.pump();
+    await tapText(tester, 'Create');
+    expect(find.text('Football'), findsOneWidget);
+  });
+
   testWidgets('deletes a collection after confirming', (tester) async {
     auth = FakeAuthService(signedIn: FakeAuthService.user);
     final binder = await repository.createCollection('Binder');

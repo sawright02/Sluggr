@@ -181,11 +181,18 @@ class _NameDialogState extends State<_NameDialog> {
       ),
     ),
   );
+  final _focus = FocusNode();
 
   @override
   void dispose() {
     _name.dispose();
+    _focus.dispose();
     super.dispose();
+  }
+
+  void _clear() {
+    _name.clear();
+    _focus.requestFocus();
   }
 
   void _save() {
@@ -198,12 +205,25 @@ class _NameDialogState extends State<_NameDialog> {
     final renaming = widget.current != null;
     return AlertDialog(
       title: Text(renaming ? 'Rename collection' : 'New collection'),
-      content: TextField(
-        controller: _name,
-        autofocus: true,
-        textCapitalization: TextCapitalization.sentences,
-        decoration: const InputDecoration(labelText: 'Name'),
-        onSubmitted: (_) => _save(),
+      content: ListenableBuilder(
+        listenable: _name,
+        builder: (context, _) => TextField(
+          controller: _name,
+          focusNode: _focus,
+          autofocus: true,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: InputDecoration(
+            labelText: 'Name',
+            suffixIcon: _name.text.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: 'Clear name',
+                    icon: const Icon(Icons.clear),
+                    onPressed: _clear,
+                  ),
+          ),
+          onSubmitted: (_) => _save(),
+        ),
       ),
       actions: [
         TextButton(

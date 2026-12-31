@@ -8,6 +8,7 @@ import 'screens/collection_screen.dart';
 import 'screens/collections_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/new_password_screen.dart';
+import 'screens/not_found_screen.dart';
 import 'screens/scan_screen.dart';
 import 'screens/search_screen.dart';
 import 'screens/sign_in_screen.dart';
@@ -79,6 +80,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       }
       return null;
     },
+    errorBuilder: (context, state) => const NotFoundScreen(),
     routes: [
       GoRoute(
         path: '/',

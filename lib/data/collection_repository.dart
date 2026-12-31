@@ -47,7 +47,7 @@ class SupabaseCollectionRepository implements CollectionRepository {
     final rows = await _db
         .from('collections')
         .select('id, user_id, name, collection_items(*)')
-        .order('name');
+        .order('name', ascending: true); // Descending by default.
     return [
       for (final row in rows)
         CollectionContents(

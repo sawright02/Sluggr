@@ -18,7 +18,7 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="Identify baseball cards from a photo and track their prices.">
+  <meta name="description" content="Look up baseball and football cards, see what they’re worth, and keep track of your collection.">
 
   <!--
     Uncomment the tag below to lay the app out underneath the parts of the
@@ -43,8 +43,46 @@
 
   <title>Sluggr</title>
   <link rel="manifest" href="manifest.json">
+  <!-- The logo, shown until the app has loaded. Colors are from lib/theme.dart. -->
+  <style>
+    body { background: #FFFFFF; }
+    body.dark { background: #15212C; }
+    #loading {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #loading img {
+      width: 96px;
+      height: 96px;
+      border-radius: 22px;
+      animation: loading 1.6s ease-in-out infinite;
+    }
+    @keyframes loading { 50% { opacity: 0.5; } }
+    @media (prefers-reduced-motion: reduce) { #loading img { animation: none; } }
+  </style>
 </head>
 <body>
+  <div id="loading" role="status" aria-label="Loading Sluggr">
+    <img src="icons/Icon-192.png" alt="">
+  </div>
+  <script>
+    (() => {
+      // The appearance chosen in the app, as shared_preferences saves it.
+      let theme = null;
+      try {
+        theme = JSON.parse(localStorage.getItem('flutter.theme_mode'));
+      } catch (_) {}
+      const dark = theme === 'dark' ||
+        (theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+      document.body.classList.toggle('dark', dark);
+      addEventListener('flutter-first-frame', () => {
+        document.getElementById('loading').remove();
+      }, { once: true });
+    })();
+  </script>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader

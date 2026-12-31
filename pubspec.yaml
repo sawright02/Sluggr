@@ -1,5 +1,5 @@
 name: sluggr
-description: "Identify baseball cards from a photo and track their prices."
+description: "Look up baseball and football cards and track their prices."
 publish_to: 'none'
 version: 0.1.0+1
 

@@ -5,7 +5,7 @@
     "display": "standalone",
     "background_color": "#FFFFFF",
     "theme_color": "#213242",
-    "description": "Identify baseball cards from a photo and track their prices.",
+    "description": "Look up baseball and football cards, see what they’re worth, and keep track of your collection.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

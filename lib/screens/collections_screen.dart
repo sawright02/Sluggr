@@ -2,30 +2,48 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/collection_repository.dart';
 import '../data/providers.dart';
 import '../format.dart';
 import '../router.dart';
 import 'app_scaffold.dart';
 import 'card_image.dart';
 import 'page_body.dart';
+import 'swipe_to_delete.dart';
 
-class CollectionsScreen extends ConsumerWidget {
+class CollectionsScreen extends ConsumerStatefulWidget {
   const CollectionsScreen({super.key});
 
-  Future<void> _create(BuildContext context, WidgetRef ref) async {
+  @override
+  ConsumerState<CollectionsScreen> createState() => _CollectionsScreenState();
+}
+
+class _CollectionsScreenState extends ConsumerState<CollectionsScreen> {
+  /// Swiped away, and left out until the collections reload without them.
+  final _deleted = <String>{};
+
+  Future<void> _create() async {
     final name = await askCollectionName(context);
     if (name == null) return;
     try {
       await ref.read(collectionRepositoryProvider).createCollection(name);
     } catch (_) {
-      if (context.mounted) showFailure(context, 'Couldn’t create it.');
+      if (mounted) showFailure(context, 'Couldn’t create it.');
     }
     ref.invalidate(collectionsProvider);
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final user = ref.watch(currentUserProvider);
+    final collections = ref
+        .watch(collectionsProvider)
+        .whenData(
+          (all) => [
+            for (final contents in all)
+              if (!_deleted.contains(contents.collection.id)) contents,
+          ],
+        );
     return AppScaffold(
       tab: AppTab.collections,
       appBar: PageTitleBar(
@@ -51,12 +69,12 @@ class CollectionsScreen extends ConsumerWidget {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _create(context, ref),
+        onPressed: _create,
         icon: const Icon(Icons.add),
         label: const Text('New collection'),
       ),
       body: PageBody(
-        child: switch (ref.watch(collectionsProvider)) {
+        child: switch (collections) {
           AsyncValue(value: final all?) when all.isEmpty => const PageMessage(
             'No collections yet. Open a card and tap Add to collection, '
             'or create one here.',
@@ -65,9 +83,18 @@ class CollectionsScreen extends ConsumerWidget {
             padding: const EdgeInsets.only(bottom: 88),
             children: [
               for (final contents in all)
-                _CollectionTile(
-                  id: contents.collection.id,
-                  name: contents.collection.name,
+                SwipeToDelete(
+                  key: ValueKey(contents.collection.id),
+                  label: 'Delete ${contents.collection.name}',
+                  onDelete: () => deleteCollection(context, ref, contents),
+                  onDeleted: () {
+                    setState(() => _deleted.add(contents.collection.id));
+                    ref.invalidate(collectionsProvider);
+                  },
+                  child: _CollectionTile(
+                    id: contents.collection.id,
+                    name: contents.collection.name,
+                  ),
                 ),
             ],
           ),
@@ -149,6 +176,50 @@ class _Covers extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+/// Deletes a collection and the cards in it, if the user agrees. Whether it
+/// did; says so if it failed. The caller reloads the collections.
+Future<bool> deleteCollection(
+  BuildContext context,
+  WidgetRef ref,
+  CollectionContents contents,
+) async {
+  final CollectionContents(:collection, :items) = contents;
+  final count = items.fold(0, (sum, item) => sum + item.quantity);
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text('Delete ${collection.name}?'),
+      content: Text(switch (count) {
+        0 => 'It has no cards. This can’t be undone.',
+        1 => 'The card in it will be removed too. This can’t be undone.',
+        _ =>
+          'All ${cardCountLabel(count)} in it will be removed too. '
+              'This can’t be undone.',
+      }),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('Delete'),
+        ),
+      ],
+    ),
+  );
+  if (confirmed != true || !context.mounted) return false;
+  try {
+    await ref
+        .read(collectionRepositoryProvider)
+        .deleteCollection(collection.id);
+    return true;
+  } catch (_) {
+    if (context.mounted) showFailure(context, 'Couldn’t delete it.');
+    return false;
   }
 }
 

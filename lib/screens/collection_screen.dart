@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/collection_repository.dart';
 import '../data/providers.dart';
 import '../format.dart';
 import '../models/card_price.dart';
@@ -41,36 +42,15 @@ class CollectionScreen extends ConsumerWidget {
     WidgetRef ref,
     CollectionValue value,
   ) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Delete ${value.collection.name}?'),
-        content: Text(
-          value.items.isEmpty
-              ? 'This can’t be undone.'
-              : 'This removes it and the ${cardCountLabel(value.cardCount)} '
-                    'in it. This can’t be undone.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete'),
-          ),
-        ],
+    final deleted = await deleteCollection(
+      context,
+      ref,
+      CollectionContents(
+        collection: value.collection,
+        items: [for (final valued in value.items) valued.item],
       ),
     );
-    if (confirmed != true || !context.mounted) return;
-    final repository = ref.read(collectionRepositoryProvider);
-    try {
-      await repository.deleteCollection(collectionId);
-    } catch (_) {
-      if (context.mounted) showFailure(context, 'Couldn’t delete it.');
-      return;
-    }
+    if (!deleted) return;
     if (context.mounted) context.go('/collections');
     ref.invalidate(collectionsProvider);
   }

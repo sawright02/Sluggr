@@ -444,6 +444,109 @@ void main() {
     expect(find.textContaining('No collections yet'), findsOneWidget);
   });
 
+  testWidgets('swipes a collection away after confirming', (tester) async {
+    auth = FakeAuthService(signedIn: FakeAuthService.user);
+    final binder = await repository.createCollection('Binder');
+    await repository.createCollection('Rookies');
+    await repository.addCard(
+      collectionId: binder.id,
+      cardId: SampleCards.griffey1989,
+      grade: Grade.raw,
+      quantity: 3,
+    );
+    await start(tester, path: '/collections');
+    Future<void> swipe(String name, [double by = -500]) async {
+      await tester.drag(find.text(name), Offset(by, 0));
+      await tester.pumpAndSettle();
+    }
+
+    // The other way does nothing.
+    await swipe('Binder', 500);
+    expect(find.text('Delete Binder?'), findsNothing);
+
+    await swipe('Binder');
+    expect(find.text('Delete Binder?'), findsOneWidget);
+    expect(
+      find.textContaining('All 3 cards in it will be removed too.'),
+      findsOneWidget,
+    );
+    await tapText(tester, 'Cancel');
+    expect(find.text('Binder'), findsOneWidget);
+    expect(await repository.collections(), hasLength(2));
+
+    // Failing puts it back.
+    await swipe('Binder');
+    repository.broken = true;
+    await tapText(tester, 'Delete');
+    expect(find.textContaining('Couldn’t delete it.'), findsOneWidget);
+    expect(find.text('Binder'), findsOneWidget);
+    repository.broken = false;
+
+    await swipe('Binder');
+    await tapText(tester, 'Delete');
+    expect(find.text('Binder'), findsNothing);
+    expect(find.text('Rookies'), findsOneWidget);
+    expect(repository.items, isEmpty);
+
+    await swipe('Rookies');
+    expect(find.textContaining('It has no cards.'), findsOneWidget);
+    await tapText(tester, 'Delete');
+    expect(find.textContaining('No collections yet'), findsOneWidget);
+    expect(await repository.collections(), isEmpty);
+  });
+
+  testWidgets('a short swipe leaves a trash can to tap', (tester) async {
+    auth = FakeAuthService(signedIn: FakeAuthService.user);
+    await repository.createCollection('Binder');
+    await repository.createCollection('Rookies');
+    await start(tester, path: '/collections');
+    final trash = find.byIcon(Icons.delete);
+    Future<void> swipe(String name, double by) async {
+      await tester.drag(find.text(name), Offset(by, 0));
+      await tester.pumpAndSettle();
+    }
+
+    // Too short to mean it.
+    await swipe('Binder', -40);
+    expect(trash, findsNothing);
+
+    await swipe('Binder', -120);
+    expect(trash, findsOneWidget);
+    expect(find.text('Delete Binder?'), findsNothing);
+    // Touching the row puts it back, without opening the collection.
+    await tapText(tester, 'Binder');
+    expect(trash, findsNothing);
+    expect(find.text('My collections'), findsOneWidget);
+
+    // So does swiping it back, or another row, which then shows its own.
+    await swipe('Binder', -120);
+    await swipe('Binder', 120);
+    expect(trash, findsNothing);
+    await swipe('Binder', -120);
+    await swipe('Rookies', -120);
+    expect(trash, findsOneWidget);
+    expect(find.byTooltip('Delete Rookies'), findsOneWidget);
+
+    await tester.tap(trash);
+    await tester.pumpAndSettle();
+    expect(find.text('Delete Rookies?'), findsOneWidget);
+    expect(trash, findsOneWidget); // Until answered.
+    await tapText(tester, 'Cancel');
+    expect(trash, findsNothing);
+    expect(await repository.collections(), hasLength(2));
+
+    await swipe('Rookies', -120);
+    await tester.tap(trash);
+    await tester.pumpAndSettle();
+    await tapText(tester, 'Delete');
+    expect(find.text('Rookies'), findsNothing);
+    expect(await repository.collections(), hasLength(1));
+
+    // A row that isn't swiped still opens.
+    await tapText(tester, 'Binder');
+    expect(find.text('My collections'), findsNothing);
+  });
+
   testWidgets('creates an empty collection', (tester) async {
     auth = FakeAuthService(signedIn: FakeAuthService.user);
     await start(tester, path: '/collections');

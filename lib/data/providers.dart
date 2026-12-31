@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show ProviderOrFamily;
 import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 
 import '../models/active_listing.dart';
@@ -355,6 +356,15 @@ final collectionValueProvider = FutureProvider.autoDispose
       );
       return CollectionValue(collection: contents.collection, items: items);
     });
+
+/// Loads the user's collections, cards and prices again. As when the app opens,
+/// a card is looked up on eBay only if it has no price saved today.
+void refreshCards(void Function(ProviderOrFamily) invalidate) {
+  invalidate(collectionsProvider);
+  invalidate(cardProvider);
+  invalidate(_currentAskingProvider);
+  invalidate(_currentSoldProvider);
+}
 
 /// The cards in all the user's collections, most valuable first.
 final allCardsProvider = FutureProvider.autoDispose<CardsValue>((ref) async {

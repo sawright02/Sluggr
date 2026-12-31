@@ -13,6 +13,7 @@ import 'card_image.dart';
 import 'card_tile.dart';
 import 'page_body.dart';
 import 'price_trend.dart';
+import 'pull_to_refresh.dart';
 
 /// Where the app opens: what the user's cards are worth, or how to look up a
 /// first card if they have none.
@@ -52,16 +53,22 @@ class HomeScreen extends ConsumerWidget {
               ),
             ),
             Expanded(
-              child: start
-                  ? _Start(signedIn: signedIn)
-                  : switch (cards) {
-                      AsyncValue(value: final cards?) => _MyCards(cards: cards),
-                      AsyncValue(hasError: true) => const PageMessage(
-                        'Your cards aren’t loading right now. Try again '
-                        'shortly.',
-                      ),
-                      _ => const Center(child: CircularProgressIndicator()),
-                    },
+              child: !signedIn
+                  ? const _Start(signedIn: false)
+                  : PullToRefresh(
+                      child: switch (cards) {
+                        _ when start => const _Start(signedIn: true),
+                        AsyncValue(value: final cards?) => _MyCards(
+                          cards: cards,
+                        ),
+                        AsyncValue(hasError: true) => const PageMessage(
+                          'Your cards aren’t loading right now. Pull down to '
+                          'try again.',
+                          canPull: true,
+                        ),
+                        _ => const Center(child: CircularProgressIndicator()),
+                      },
+                    ),
             ),
           ],
         ),

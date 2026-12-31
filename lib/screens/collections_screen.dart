@@ -9,6 +9,7 @@ import '../router.dart';
 import 'app_scaffold.dart';
 import 'card_image.dart';
 import 'page_body.dart';
+import 'pull_to_refresh.dart';
 import 'swipe_to_delete.dart';
 
 class CollectionsScreen extends ConsumerStatefulWidget {
@@ -74,35 +75,40 @@ class _CollectionsScreenState extends ConsumerState<CollectionsScreen> {
         label: const Text('New collection'),
       ),
       body: PageBody(
-        child: switch (collections) {
-          AsyncValue(value: final all?) when all.isEmpty => const PageMessage(
-            'No collections yet. Open a card and tap Add to collection, '
-            'or create one here.',
-          ),
-          AsyncValue(value: final all?) => ListView(
-            padding: const EdgeInsets.only(bottom: 88),
-            children: [
-              for (final contents in all)
-                SwipeToDelete(
-                  key: ValueKey(contents.collection.id),
-                  label: 'Delete ${contents.collection.name}',
-                  onDelete: () => deleteCollection(context, ref, contents),
-                  onDeleted: () {
-                    setState(() => _deleted.add(contents.collection.id));
-                    ref.invalidate(collectionsProvider);
-                  },
-                  child: _CollectionTile(
-                    id: contents.collection.id,
-                    name: contents.collection.name,
+        child: PullToRefresh(
+          child: switch (collections) {
+            AsyncValue(value: final all?) when all.isEmpty => const PageMessage(
+              'No collections yet. Open a card and tap Add to collection, '
+              'or create one here.',
+              canPull: true,
+            ),
+            AsyncValue(value: final all?) => ListView(
+              padding: const EdgeInsets.only(bottom: 88),
+              children: [
+                for (final contents in all)
+                  SwipeToDelete(
+                    key: ValueKey(contents.collection.id),
+                    label: 'Delete ${contents.collection.name}',
+                    onDelete: () => deleteCollection(context, ref, contents),
+                    onDeleted: () {
+                      setState(() => _deleted.add(contents.collection.id));
+                      ref.invalidate(collectionsProvider);
+                    },
+                    child: _CollectionTile(
+                      id: contents.collection.id,
+                      name: contents.collection.name,
+                    ),
                   ),
-                ),
-            ],
-          ),
-          AsyncValue(hasError: true) => const PageMessage(
-            'Your collections aren’t loading right now. Try again shortly.',
-          ),
-          _ => const Center(child: CircularProgressIndicator()),
-        },
+              ],
+            ),
+            AsyncValue(hasError: true) => const PageMessage(
+              'Your collections aren’t loading right now. Pull down to try '
+              'again.',
+              canPull: true,
+            ),
+            _ => const Center(child: CircularProgressIndicator()),
+          },
+        ),
       ),
     );
   }

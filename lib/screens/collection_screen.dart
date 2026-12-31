@@ -12,6 +12,7 @@ import 'card_image.dart';
 import 'card_tile.dart';
 import 'collections_screen.dart';
 import 'page_body.dart';
+import 'pull_to_refresh.dart';
 import 'tile_grid.dart';
 
 class CollectionScreen extends ConsumerWidget {
@@ -82,16 +83,20 @@ class CollectionScreen extends ConsumerWidget {
       ),
       body: PageBody(
         maxWidth: 1080,
-        child: switch (value) {
-          AsyncData(value: null) => const PageMessage(
-            'This collection doesn’t exist.',
-          ),
-          AsyncValue(value: final value?) => _Items(value: value),
-          AsyncValue(hasError: true) => const PageMessage(
-            'This collection isn’t loading right now. Try again shortly.',
-          ),
-          _ => const Center(child: CircularProgressIndicator()),
-        },
+        child: PullToRefresh(
+          child: switch (value) {
+            AsyncData(value: null) => const PageMessage(
+              'This collection doesn’t exist.',
+              canPull: true,
+            ),
+            AsyncValue(value: final value?) => _Items(value: value),
+            AsyncValue(hasError: true) => const PageMessage(
+              'This collection isn’t loading right now. Pull down to try again.',
+              canPull: true,
+            ),
+            _ => const Center(child: CircularProgressIndicator()),
+          },
+        ),
       ),
     );
   }

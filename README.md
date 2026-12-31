@@ -1,6 +1,6 @@
 # Sluggr
 
-Identifies a baseball or football card from a photo and shows its current prices. See [SPEC.md](SPEC.md).
+Looks up a baseball or football card, by name or from a photo, and shows its current prices. Runs on iPhone, Android and the web, at [app.sluggr.app](https://app.sluggr.app), where only looking up by name works. See [SPEC.md](SPEC.md).
 
 - `lib/models/`: Dart data model, mirroring the database rows
 - `lib/theme.dart`: colors, text and button styles, light and dark; the app follows the device's setting unless the user picks one
@@ -11,7 +11,9 @@ Run with `flutter run`; test with `flutter test`.
 
 Accounts, collections and the card catalog are stored in Supabase; the project is set in `lib/config.dart`. To set up a new project, run each file in `supabase/migrations/` in order in its SQL editor, after deploying the Edge Functions below. The `daily_prices` migration contains the project's address, so change it there too.
 
-Emailed links (account confirmation and password reset) need two settings under Authentication → URL Configuration. **Site URL** must be the app's address, and the same address must be listed under **Redirect URLs**, followed by `/**`. For the web app run locally with `flutter run -d web-server --web-port 8123`, both are `http://localhost:8123`. On iPhone and Android, these links can't open the app yet.
+Emailed links (account confirmation and password reset) need two settings under Authentication → URL Configuration. **Site URL** is where they lead: `https://app.sluggr.app`. **Redirect URLs** lists every address the web app runs at, each followed by `/**`: that one, and `http://localhost:8123` for running it locally with `flutter run -d web-server --web-port 8123`. On iPhone and Android, these links open the website, since they can't open the app yet.
+
+Those emails are sent through [Resend](https://resend.com) from `mail.sluggr.app`, because Supabase's own sender only reaches the project's team. It is set under Authentication → Notifications → Email → SMTP Settings, with a Resend API key as the password. The domain's DNS records are in Cloudflare.
 
 Building for iOS needs a text recognition model. Run this once after cloning:
 
@@ -22,6 +24,15 @@ To install on an iPhone, put your Apple team ID in `ios/Flutter/Signing.xcconfig
     DEVELOPMENT_TEAM = YOUR_TEAM_ID
 
 Then run `flutter run --release` from this folder.
+
+## Website
+
+The web version is a Cloudflare Pages project named `sluggr`. Pushing to GitHub doesn't publish it. To publish, after `npx wrangler login` once:
+
+    flutter build web --release
+    npx wrangler pages deploy build/web --project-name sluggr --branch main
+
+Scanning a card isn't available there, because the text recognition it uses has no web version.
 
 ## eBay and sold prices
 

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/card_catalog.dart';
 import '../data/providers.dart';
+import '../data/recent_searches.dart';
 import '../format.dart';
 import '../router.dart';
 import 'app_scaffold.dart';
@@ -27,6 +28,16 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   late String _query = widget.query?.trim() ?? '';
 
   @override
+  void initState() {
+    super.initState();
+    if (_query.isEmpty) return;
+    // Providers can't change while the page is being built.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.read(recentSearchesProvider.notifier).add(_query);
+    });
+  }
+
+  @override
   void dispose() {
     _text.dispose();
     _focus.dispose();
@@ -38,6 +49,22 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     _text.clear();
     _focus.requestFocus();
     setState(() => _query = '');
+  }
+
+  void _search(String value) {
+    final query = value.trim();
+    // Searching again retries, rather than showing the last result or error
+    // for the same words.
+    ref.invalidate(cardSearchProvider(query));
+    ref.read(recentSearchesProvider.notifier).add(query);
+    setState(() => _query = query);
+  }
+
+  /// Searches for [query] again.
+  void _repeat(String query) {
+    _text.text = query;
+    _focus.unfocus();
+    _search(query);
   }
 
   @override
@@ -77,13 +104,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                               ),
                       ),
                       // Searches can call eBay, so wait for the whole query.
-                      onSubmitted: (value) {
-                        final query = value.trim();
-                        // Submitting again retries, rather than showing the
-                        // last result or error for the same words.
-                        ref.invalidate(cardSearchProvider(query));
-                        setState(() => _query = query);
-                      },
+                      onSubmitted: _search,
                       // Also shows or hides the clear button.
                       onChanged: (value) => setState(() {
                         if (value.trim().isEmpty) _query = '';
@@ -95,15 +116,89 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             ),
             Expanded(
               child: _query.isEmpty
-                  ? const PageMessage(
-                      'Search for a card to see its prices, as in '
-                      '“trout 2011 topps update”.',
-                    )
+                  ? _RecentSearches(onSearch: _repeat)
                   : _Results(query: _query),
             ),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Earlier searches to repeat or delete, or a hint if there are none.
+class _RecentSearches extends ConsumerWidget {
+  const _RecentSearches({required this.onSearch});
+
+  final ValueChanged<String> onSearch;
+
+  Future<void> _clearAll(BuildContext context, WidgetRef ref) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Clear all recent searches?'),
+        content: const Text('This can’t be undone.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Clear all'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && context.mounted) {
+      ref.read(recentSearchesProvider.notifier).clear();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final searches = ref.watch(recentSearchesProvider);
+    if (searches.isEmpty) {
+      return const PageMessage(
+        'Search for a card to see its prices, as in '
+        '“trout 2011 topps update”.',
+      );
+    }
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 24),
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(left: 20, right: 12),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Recent searches',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+              TextButton(
+                onPressed: () => _clearAll(context, ref),
+                child: const Text('Clear all'),
+              ),
+            ],
+          ),
+        ),
+        for (final query in searches)
+          ListTile(
+            key: ValueKey(query),
+            contentPadding: const EdgeInsets.only(left: 20, right: 12),
+            leading: const Icon(Icons.history),
+            title: Text(query, maxLines: 1, overflow: TextOverflow.ellipsis),
+            trailing: IconButton(
+              tooltip: 'Remove “$query”',
+              icon: const Icon(Icons.clear),
+              onPressed: () =>
+                  ref.read(recentSearchesProvider.notifier).remove(query),
+            ),
+            onTap: () => onSearch(query),
+          ),
+      ],
     );
   }
 }

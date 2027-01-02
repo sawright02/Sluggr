@@ -6,8 +6,10 @@ import '../data/collection_repository.dart';
 import '../data/providers.dart';
 import '../format.dart';
 import '../router.dart';
+import '../theme.dart';
 import 'app_scaffold.dart';
 import 'card_image.dart';
+import 'delete_account.dart';
 import 'page_body.dart';
 import 'pull_to_refresh.dart';
 import 'swipe_to_delete.dart';
@@ -64,6 +66,13 @@ class _CollectionsScreenState extends ConsumerState<CollectionsScreen> {
                   auth.signOut();
                 },
                 child: const Text('Sign out'),
+              ),
+              PopupMenuItem(
+                onTap: () => deleteAccount(context, ref),
+                child: Text(
+                  'Delete account',
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
               ),
             ],
           ),
@@ -289,15 +298,18 @@ class _NameDialogState extends State<_NameDialog> {
           focusNode: _focus,
           autofocus: true,
           textCapitalization: TextCapitalization.sentences,
-          decoration: InputDecoration(
-            labelText: 'Name',
-            suffixIcon: _name.text.isEmpty
-                ? null
-                : IconButton(
-                    tooltip: 'Clear name',
-                    icon: const Icon(Icons.clear),
-                    onPressed: _clear,
-                  ),
+          decoration: dialogField(
+            context,
+            InputDecoration(
+              labelText: 'Name',
+              suffixIcon: _name.text.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Clear name',
+                      icon: const Icon(Icons.clear),
+                      onPressed: _clear,
+                    ),
+            ),
           ),
           onSubmitted: (_) => _save(),
         ),

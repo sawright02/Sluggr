@@ -59,12 +59,18 @@ abstract interface class AuthService {
 
   /// Sets the signed-in user's password. Throws [AuthFailure].
   Future<void> updatePassword(String password);
+
+  /// Deletes the signed-in user's account and collections for good, if
+  /// [password] is theirs. Sign out afterwards. Throws [AuthFailure].
+  Future<void> deleteAccount({required String password});
 }
 
 class SupabaseAuthService implements AuthService {
-  const SupabaseAuthService(this._auth);
+  const SupabaseAuthService(this._client);
 
-  final supabase.GoTrueClient _auth;
+  final supabase.SupabaseClient _client;
+
+  supabase.GoTrueClient get _auth => _client.auth;
 
   static AppUser? _toAppUser(supabase.User? user) =>
       user == null ? null : AppUser(id: user.id, email: user.email ?? '');
@@ -115,11 +121,33 @@ class SupabaseAuthService implements AuthService {
     () => _auth.updateUser(supabase.UserAttributes(password: password)),
   );
 
+  @override
+  Future<void> deleteAccount({required String password}) => _guard(() async {
+    final email = _auth.currentUser?.email;
+    if (email == null) throw const AuthFailure('Sign in again first.');
+    // Someone else holding the phone shouldn't be able to do this.
+    try {
+      await _auth.signInWithPassword(email: email, password: password);
+    } on supabase.AuthException catch (e) {
+      if (e.code != 'invalid_credentials') rethrow;
+      throw const AuthFailure('That password isn’t right.');
+    }
+    try {
+      await _client.functions.invoke('delete-account');
+    } on supabase.FunctionException {
+      throw const AuthFailure(
+        'Couldn’t delete your account. Try again in a moment.',
+      );
+    }
+  });
+
   static Future<T> _guard<T>(Future<T> Function() call) async {
     try {
       return await call();
     } on supabase.AuthException catch (e) {
       throw AuthFailure(e.message);
+    } on AuthFailure {
+      rethrow;
     } catch (_) {
       throw const AuthFailure(
         'Couldn’t reach the server. Check your connection and try again.',

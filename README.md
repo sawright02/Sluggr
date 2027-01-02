@@ -34,6 +34,12 @@ The web version is a Cloudflare Pages project named `sluggr`. Pushing to GitHub 
 
 Scanning a card isn't available there, because the text recognition it uses has no web version.
 
+## Deleting accounts
+
+People delete their own account from the account menu in My collections, after entering their password. The `delete-account` Edge Function does it, since the app itself isn't allowed to; the database then deletes their collections too. It needs no secrets of its own.
+
+    supabase functions deploy delete-account --project-ref pjfhlewmqoceozzqnobl --use-api
+
 ## eBay and sold prices
 
 Three Edge Functions in `supabase/functions/` call eBay's Browse API, sharing the code in `_shared/`. The first two need a signed-in user, to protect eBay's daily call limit.

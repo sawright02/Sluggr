@@ -80,6 +80,19 @@ class FakeAuthService implements AuthService {
     if (user == null) throw const AuthFailure('Auth session missing!');
     _passwords[user.email] = password;
   }
+
+  /// Makes deleting an account fail, as when offline.
+  bool deletionBroken = false;
+
+  @override
+  Future<void> deleteAccount({required String password}) async {
+    final email = _user!.email;
+    if (_passwords[email] != password) {
+      throw const AuthFailure('That password isn’t right.');
+    }
+    if (deletionBroken) throw const AuthFailure('Couldn’t reach the server.');
+    _passwords.remove(email);
+  }
 }
 
 /// Stands in for the collections tables. Ignores who is signed in.

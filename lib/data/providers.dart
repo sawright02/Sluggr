@@ -108,7 +108,7 @@ final cardPricesProvider = FutureProvider.autoDispose
 // Accounts and collections ----------------------------------------------
 
 final authServiceProvider = Provider<AuthService>(
-  (ref) => SupabaseAuthService(Supabase.instance.client.auth),
+  (ref) => SupabaseAuthService(Supabase.instance.client),
 );
 
 final collectionRepositoryProvider = Provider<CollectionRepository>(

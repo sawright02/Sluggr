@@ -124,6 +124,15 @@ OutlineInputBorder _inputBorder(BorderSide side) => OutlineInputBorder(
   borderSide: side,
 );
 
+/// Makes a text box stand out in a dialog, which is otherwise its color.
+InputDecoration dialogField(BuildContext context, InputDecoration decoration) {
+  final colors = Theme.of(context).colorScheme;
+  return decoration.copyWith(
+    fillColor: colors.surface,
+    enabledBorder: _inputBorder(BorderSide(color: colors.outline)),
+  );
+}
+
 const _lightTints = [
   Color(0xFFDFEADF),
   Color(0xFFF6E8C4),
